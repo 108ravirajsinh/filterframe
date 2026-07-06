@@ -2,54 +2,71 @@ import sys
 import os
 import json
 
-# Point to venv so NudeNet is available regardless of which python runs this
 script_dir = os.path.dirname(os.path.abspath(__file__))
 venv_packages = os.path.join(script_dir, 'venv', 'Lib', 'site-packages')
 sys.path.insert(0, venv_packages)
 
-from nudenet import NudeDetector
+from analyze_frames import analyze_video
+from build_segments import group_timestamps, invert_segments, filter_keep_segments, get_video_duration
+from cut_video import cut_video, build_output_path
 
-FLAGGED_CLASSES = [
-    'FEMALE_GENITALIA_EXPOSED',
-    'FEMALE_BREAST_EXPOSED',
-    'MALE_GENITALIA_EXPOSED',
-    'ANUS_EXPOSED',
-    'BUTTOCKS_EXPOSED',
-]
 
-CONFIDENCE_THRESHOLD = 0.6
+def handle_analyze(video_path):
+    if not os.path.exists(video_path):
+        return {'status': 'error', 'message': f'File not found: {video_path}'}
 
-def analyze_image(image_path):
-    detector = NudeDetector()
-    raw_results = detector.detect(image_path)
+    analysis = analyze_video(video_path)
+    if analysis['status'] == 'error':
+        return analysis
 
-    flagged = [
-        {
-            'class': r['class'],
-            'confidence': round(r['score'], 3)
-        }
-        for r in raw_results
-        if r['class'] in FLAGGED_CLASSES and r['score'] >= CONFIDENCE_THRESHOLD
-    ]
+    flagged_timestamps = analysis['flagged_timestamps']
+    duration = get_video_duration(video_path)
+    flagged_segments = group_timestamps(flagged_timestamps)
+    keep_segments = invert_segments(flagged_segments, duration)
+    keep_segments = filter_keep_segments(keep_segments)
 
     return {
         'status': 'ok',
-        'image': image_path,
-        'flagged': len(flagged) > 0,
-        'detections': flagged
+        'video': video_path,
+        'video_duration': round(duration, 2),
+        'frames_analyzed': analysis['frames_analyzed'],
+        'flagged_count': analysis['flagged_count'],
+        'flagged_segments': flagged_segments,
+        'keep_segments': keep_segments
     }
 
+
+def handle_cut(video_path, keep_segments):
+    if not os.path.exists(video_path):
+        return {'status': 'error', 'message': f'File not found: {video_path}'}
+
+    if not keep_segments:
+        return {'status': 'error', 'message': 'No keep segments provided'}
+
+    output_path = build_output_path(video_path)
+    return cut_video(video_path, keep_segments, output_path)
+
+
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
-        print(json.dumps({'status': 'error', 'message': 'No image path provided'}))
+    if len(sys.argv) < 3:
+        print(json.dumps({'status': 'error', 'message': 'Usage: sidecar.py [analyze|cut] [video_path] [segments_json?]'}))
         sys.exit(1)
 
-    image_path = sys.argv[1]
+    command = sys.argv[1]
+    video_path = sys.argv[2]
 
-    if not os.path.exists(image_path):
-        print(json.dumps({'status': 'error', 'message': f'File not found: {image_path}'}))
-        sys.exit(1)
+    if command == 'analyze':
+        result = handle_analyze(video_path)
 
-    result = analyze_image(image_path)
+    elif command == 'cut':
+        if len(sys.argv) < 4:
+            result = {'status': 'error', 'message': 'cut command requires segments JSON as third argument'}
+        else:
+            keep_segments = json.loads(sys.argv[3])
+            result = handle_cut(video_path, keep_segments)
+
+    else:
+        result = {'status': 'error', 'message': f'Unknown command: {command}'}
+
     print(json.dumps(result))
     sys.stdout.flush()

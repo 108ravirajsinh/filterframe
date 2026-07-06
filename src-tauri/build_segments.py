@@ -1,31 +1,38 @@
 import sys
 import json
 
-def group_timestamps(flagged_timestamps, gap_seconds=8.0, padding=0.5):
+def group_timestamps(flagged_timestamps, gap_seconds=8.0, padding=2.0):
     if not flagged_timestamps:
         return []
 
-    times = sorted([t['timestamp'] for t in flagged_timestamps])
-
+    sorted_timestamps = sorted(flagged_timestamps, key=lambda x: x['timestamp'])
     segments = []
-    start = times[0]
-    end = times[0]
+    current_group = [sorted_timestamps[0]]
 
-    for t in times[1:]:
-        if t - end <= gap_seconds:
-            end = t
+    for ts in sorted_timestamps[1:]:
+        if ts['timestamp'] - current_group[-1]['timestamp'] <= gap_seconds:
+            current_group.append(ts)
         else:
-            segments.append([start, end])
-            start = t
-            end = t
-    segments.append([start, end])
+            segments.append(current_group)
+            current_group = [ts]
+    segments.append(current_group)
 
-    padded = [
-        [max(0, s[0] - padding), s[1] + padding]
-        for s in segments
-    ]
+    result = []
+    for group in segments:
+        start = max(0, group[0]['timestamp'] - padding)
+        end = group[-1]['timestamp'] + padding
+        classes = list(set(
+            d['class']
+            for ts in group
+            for d in ts['detections']
+        ))
+        result.append({
+            'start': round(start, 2),
+            'end': round(end, 2),
+            'classes': classes
+        })
 
-    return padded
+    return result
 
 def filter_keep_segments(keep_segments, min_duration=3.0):
     return [
@@ -38,9 +45,9 @@ def invert_segments(flagged_segments, video_duration):
     cursor = 0.0
 
     for seg in flagged_segments:
-        if cursor < seg[0]:
-            keep.append([round(cursor, 2), round(seg[0], 2)])
-        cursor = seg[1]
+        if cursor < seg['start']:
+            keep.append([round(cursor, 2), round(seg['start'], 2)])
+        cursor = seg['end']
 
     if cursor < video_duration:
         keep.append([round(cursor, 2), round(video_duration, 2)])
