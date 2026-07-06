@@ -1,14 +1,11 @@
+import { open } from '@tauri-apps/plugin-dialog';
 import { useState } from 'react';
 import { Command } from '@tauri-apps/plugin-shell';
 
-interface Detection {
-  class: string;
-  confidence: number;
-}
-
 interface FlaggedSegment {
-  timestamp: number;
-  detections: Detection[];
+  start: number;
+  end: number;
+  classes: string[];
 }
 
 interface AnalysisResult {
@@ -17,7 +14,7 @@ interface AnalysisResult {
   video_duration: number;
   frames_analyzed: number;
   flagged_count: number;
-  flagged_segments: number[][];
+  flagged_segments: FlaggedSegment[];
   keep_segments: number[][];
 }
 
@@ -27,21 +24,64 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+function formatClasses(classes: string[]): string {
+  return classes
+    .map(c => c.replace(/_/g, ' ').toLowerCase())
+    .join(', ');
+}
+
+function invertSegments(flagged: FlaggedSegment[], duration: number): number[][] {
+  const sorted = [...flagged].sort((a, b) => a.start - b.start);
+  const keep: number[][] = [];
+  let cursor = 0;
+
+  for (const seg of sorted) {
+    if (cursor < seg.start) {
+      keep.push([Math.round(cursor * 100) / 100, Math.round(seg.start * 100) / 100]);
+    }
+    cursor = seg.end;
+  }
+
+  if (cursor < duration) {
+    keep.push([Math.round(cursor * 100) / 100, Math.round(duration * 100) / 100]);
+  }
+
+  // Filter out keep segments shorter than 3 seconds
+  return keep.filter(seg => seg[1] - seg[0] >= 3.0);
+}
+
 function App() {
   const [videoPath, setVideoPath] = useState('');
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'reviewed' | 'cutting' | 'done'>('idle');
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [editableSegments, setEditableSegments] = useState<FlaggedSegment[]>([]);
   const [error, setError] = useState('');
   const [outputPath, setOutputPath] = useState('');
 
+  const pickFile = async () => {
+    const selected = await open({
+      multiple: false,
+      filters: [{ name: 'Video', extensions: ['mp4', 'mkv', 'avi', 'mov'] }]
+    });
+    if (selected && typeof selected === 'string') {
+      setVideoPath(selected);
+      setStatus('idle');
+      setAnalysis(null);
+      setEditableSegments([]);
+      setError('');
+      setOutputPath('');
+    }
+  };
+
   const runAnalyze = async () => {
     if (!videoPath.trim()) {
-      setError('Enter a video path first');
+      setError('Select a video file first');
       return;
     }
     setError('');
     setStatus('analyzing');
     setAnalysis(null);
+    setEditableSegments([]);
 
     try {
       const command = Command.create('python', ['sidecar.py', 'analyze', videoPath]);
@@ -55,11 +95,32 @@ function App() {
       }
 
       setAnalysis(result);
+      setEditableSegments(result.flagged_segments.map(seg => ({ ...seg })));
       setStatus('reviewed');
     } catch (e) {
       setError(`Error: ${e}`);
       setStatus('idle');
     }
+  };
+
+  const updateSegment = (index: number, field: 'start' | 'end', value: number) => {
+    setEditableSegments(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const deleteSegment = (index: number) => {
+    setEditableSegments(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const addSegment = () => {
+    const duration = analysis?.video_duration ?? 0;
+    setEditableSegments(prev => [
+      ...prev,
+      { start: 0, end: Math.min(10, duration), classes: ['manual'] }
+    ]);
   };
 
   const runCut = async () => {
@@ -68,7 +129,8 @@ function App() {
     setError('');
 
     try {
-      const segments = JSON.stringify(analysis.keep_segments);
+      const keepSegments = invertSegments(editableSegments, analysis.video_duration);
+      const segments = JSON.stringify(keepSegments);
       const command = Command.create('python', ['sidecar.py', 'cut', videoPath, segments]);
       const output = await command.execute();
       const result = JSON.parse(output.stdout);
@@ -87,20 +149,26 @@ function App() {
     }
   };
 
+  const tdStyle = { paddingRight: '1rem', paddingBottom: '0.5rem', verticalAlign: 'middle' };
+  const inputStyle = { width: '60px', padding: '0.25rem', textAlign: 'center' as const };
+
   return (
     <div style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
       <h1>FilterFrame</h1>
 
-      {/* Video path input */}
+      {/* File picker */}
       <div style={{ marginBottom: '1rem' }}>
-        <input
-          type="text"
-          value={videoPath}
-          onChange={e => setVideoPath(e.target.value)}
-          placeholder="Full path to video file"
-          style={{ width: '500px', padding: '0.5rem' }}
+        <button
+          onClick={pickFile}
           disabled={status === 'analyzing' || status === 'cutting'}
-        />
+        >
+          Choose Video File
+        </button>
+        {videoPath && (
+          <p style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: '#aaa' }}>
+            {videoPath}
+          </p>
+        )}
       </div>
 
       {/* Analyze button */}
@@ -120,28 +188,81 @@ function App() {
       {/* Analysis results */}
       {analysis && (
         <div style={{ marginTop: '1.5rem' }}>
-          <p>Duration: {formatTime(analysis.video_duration)} | Frames analyzed: {analysis.frames_analyzed} | Flagged: {analysis.flagged_count}</p>
+          <p>
+            Duration: {formatTime(analysis.video_duration)} |{' '}
+            Frames analyzed: {analysis.frames_analyzed} |{' '}
+            Flagged: {analysis.flagged_count}
+          </p>
 
-          {analysis.flagged_segments.length === 0 ? (
+          {editableSegments.length === 0 ? (
             <p>No content found to filter. Video is clean.</p>
           ) : (
             <>
-              <h3>Flagged Segments</h3>
+              <h3>Flagged Segments <span style={{ fontSize: '0.8rem', fontWeight: 'normal', color: '#aaa' }}>(edit start/end in seconds)</span></h3>
               <table>
                 <thead>
-                  <tr><th>Start</th><th>End</th></tr>
+                  <tr>
+                    <th style={tdStyle}>Start (s)</th>
+                    <th style={tdStyle}>End (s)</th>
+                    <th style={tdStyle}>Time</th>
+                    <th style={tdStyle}>Detected</th>
+                    <th style={tdStyle}></th>
+                  </tr>
                 </thead>
                 <tbody>
-                  {analysis.flagged_segments.map((seg, i) => (
+                  {editableSegments.map((seg, i) => (
                     <tr key={i}>
-                      <td>{formatTime(seg[0])}</td>
-                      <td>{formatTime(seg[1])}</td>
+                      <td style={tdStyle}>
+                        <input
+                          type="number"
+                          value={seg.start}
+                          min={0}
+                          max={analysis.video_duration}
+                          step={0.5}
+                          style={inputStyle}
+                          onChange={e => updateSegment(i, 'start', parseFloat(e.target.value))}
+                        />
+                      </td>
+                      <td style={tdStyle}>
+                        <input
+                          type="number"
+                          value={seg.end}
+                          min={0}
+                          max={analysis.video_duration}
+                          step={0.5}
+                          style={inputStyle}
+                          onChange={e => updateSegment(i, 'end', parseFloat(e.target.value))}
+                        />
+                      </td>
+                      <td style={tdStyle}>
+                        {formatTime(seg.start)} → {formatTime(seg.end)}
+                      </td>
+                      <td style={{ ...tdStyle, color: '#f87171', fontSize: '0.85rem' }}>
+                        {formatClasses(seg.classes)}
+                      </td>
+                      <td style={tdStyle}>
+                        <button
+                          onClick={() => deleteSegment(i)}
+                          style={{ color: 'red', background: 'none', border: '1px solid red', cursor: 'pointer', padding: '0.2rem 0.5rem' }}
+                        >
+                          Remove
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
 
-              {(status === 'reviewed') && (
+              {/* Add segment */}
+              <button
+                onClick={addSegment}
+                style={{ marginTop: '0.5rem', marginRight: '1rem' }}
+              >
+                + Add Segment
+              </button>
+
+              {/* Apply filter */}
+              {status === 'reviewed' && (
                 <button onClick={runCut} style={{ marginTop: '1rem' }}>
                   Apply Filter
                 </button>
@@ -152,11 +273,17 @@ function App() {
       )}
 
       {/* Done state */}
-      {status === 'done' && (
-        <p style={{ marginTop: '1rem', color: 'green' }}>
-          Done. Saved as: {outputPath}
-        </p>
-      )}
+        {status === 'done' && (
+          <div style={{ marginTop: '1rem' }}>
+            <p style={{ color: 'green' }}>Done. Saved as: {outputPath}</p>
+            <button
+              onClick={() => setStatus('reviewed')}
+              style={{ marginTop: '0.5rem' }}
+            >
+              Refine Segments
+            </button>
+          </div>
+        )}
     </div>
   );
 }
