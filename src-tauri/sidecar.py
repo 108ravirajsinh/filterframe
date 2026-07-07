@@ -48,25 +48,29 @@ def handle_cut(video_path, keep_segments):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 3:
-        print(json.dumps({'status': 'error', 'message': 'Usage: sidecar.py [analyze|cut] [video_path] [segments_json?]'}))
-        sys.exit(1)
+    try:
+        if len(sys.argv) < 3:
+            print(json.dumps({'status': 'error', 'message': 'Usage: sidecar.py [analyze|cut] [video_path]'}))
+            sys.exit(1)
 
-    command = sys.argv[1]
-    video_path = sys.argv[2]
+        command = sys.argv[1]
+        video_path = sys.argv[2]
 
-    if command == 'analyze':
-        result = handle_analyze(video_path)
-
-    elif command == 'cut':
-        if len(sys.argv) < 4:
-            result = {'status': 'error', 'message': 'cut command requires segments JSON as third argument'}
+        if command == 'analyze':
+            result = handle_analyze(video_path)
+        elif command == 'cut':
+            if len(sys.argv) < 4:
+                result = {'status': 'error', 'message': 'cut command requires segments JSON'}
+            else:
+                keep_segments = json.loads(sys.argv[3])
+                result = handle_cut(video_path, keep_segments)
         else:
-            keep_segments = json.loads(sys.argv[3])
-            result = handle_cut(video_path, keep_segments)
+            result = {'status': 'error', 'message': f'Unknown command: {command}'}
 
-    else:
-        result = {'status': 'error', 'message': f'Unknown command: {command}'}
+        print(json.dumps(result))
+        sys.stdout.flush()
 
-    print(json.dumps(result))
-    sys.stdout.flush()
+    except Exception as e:
+        print(json.dumps({'status': 'error', 'message': f'Unexpected error: {str(e)}'}))
+        sys.stdout.flush()
+        sys.exit(1)

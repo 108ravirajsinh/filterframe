@@ -86,13 +86,20 @@ function App() {
     try {
       const command = Command.create('python', ['sidecar.py', 'analyze', videoPath]);
       const output = await command.execute();
-      const result: AnalysisResult = JSON.parse(output.stdout);
-
-      if (result.status === 'error') {
-        setError(result.status);
-        setStatus('idle');
-        return;
-      }
+      const raw = (output.stdout || output.stderr || '').trim();
+        if (!raw) {
+          setError('Analysis failed: Python returned no response. The process may have crashed.');
+          setStatus('idle');
+          return;
+        }
+        let result: AnalysisResult;
+        try {
+          result = JSON.parse(raw);
+        } catch {
+          setError(`Analysis failed: invalid response from Python. Details: ${raw.slice(0, 200)}`);
+          setStatus('idle');
+          return;
+        }
 
       setAnalysis(result);
       setEditableSegments(result.flagged_segments.map(seg => ({ ...seg })));
@@ -133,13 +140,21 @@ function App() {
       const segments = JSON.stringify(keepSegments);
       const command = Command.create('python', ['sidecar.py', 'cut', videoPath, segments]);
       const output = await command.execute();
-      const result = JSON.parse(output.stdout);
-
-      if (result.status === 'error') {
-        setError(result.message);
-        setStatus('reviewed');
-        return;
-      }
+      const raw = (output.stdout || output.stderr || '').trim();
+      
+        if (!raw) {
+          setError('Cut failed: Python returned no response.');
+          setStatus('reviewed');
+          return;
+        }
+        let result: any;
+        try {
+          result = JSON.parse(raw);
+        } catch {
+          setError(`Cut failed: invalid response from Python. Details: ${raw.slice(0, 200)}`);
+          setStatus('reviewed');
+          return;
+        }
 
       setOutputPath(result.output);
       setStatus('done');
@@ -179,7 +194,7 @@ function App() {
       )}
 
       {/* Status messages */}
-      {status === 'analyzing' && <p>Analyzing video... this may take several minutes.</p>}
+      {status === 'analyzing' && <p>Analyzing video... please wait.</p>}
       {status === 'cutting' && <p>Applying filter...</p>}
 
       {/* Error */}
