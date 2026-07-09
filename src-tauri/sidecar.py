@@ -20,6 +20,10 @@ def handle_analyze(video_path):
         return analysis
 
     flagged_timestamps = analysis['flagged_timestamps']
+
+    if not os.path.exists(video_path):
+        return {'status': 'error', 'message': 'Video file was moved or deleted during analysis'}
+
     duration = get_video_duration(video_path)
     flagged_segments = group_timestamps(flagged_timestamps)
     keep_segments = invert_segments(flagged_segments, duration)

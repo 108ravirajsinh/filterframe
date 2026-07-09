@@ -24,10 +24,16 @@ def extract_frames(video_path, fps=1):
     )
     
     if result.returncode != 0:
-        return {
-            'status': 'error',
-            'message': result.stderr.decode('utf-8', errors='ignore')
-        }
+            stderr = result.stderr.decode('utf-8', errors='ignore')
+            error_lines = [
+                l.strip() for l in stderr.split('\n')
+                if any(word in l for word in ['Error', 'Invalid', 'No such', 'Failed']) and 'configuration' not in l
+                ]
+            error_msg = error_lines[-1] if error_lines else 'FFmpeg failed to process this file'
+            return {
+        'status': 'error',
+        'message': error_msg
+    }
     
     frames = sorted([
         os.path.join(temp_dir, f)

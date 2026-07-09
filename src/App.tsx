@@ -10,6 +10,7 @@ interface FlaggedSegment {
 
 interface AnalysisResult {
   status: string;
+  message?: string;
   video: string;
   video_duration: number;
   frames_analyzed: number;
@@ -94,15 +95,27 @@ function App() {
         }
         let result: AnalysisResult;
         try {
-          result = JSON.parse(raw);
+         result = JSON.parse(raw);
         } catch {
           setError(`Analysis failed: invalid response from Python. Details: ${raw.slice(0, 200)}`);
           setStatus('idle');
           return;
         }
 
-      setAnalysis(result);
+      if (result.status === 'error') {
+        setError(result.message || 'Analysis failed');
+        setStatus('idle');
+        return;
+      }
+
+      if (!result.flagged_segments || !Array.isArray(result.flagged_segments)) {
+        setError('Analysis returned invalid data. Please try again.');
+        setStatus('idle');
+        return;
+      }
+
       setEditableSegments(result.flagged_segments.map(seg => ({ ...seg })));
+      setAnalysis(result);
       setStatus('reviewed');
     } catch (e) {
       setError(`Error: ${e}`);
@@ -155,6 +168,12 @@ function App() {
           setStatus('reviewed');
           return;
         }
+
+      if (result.status === 'error') {
+        setError(result.message || 'Cut failed');
+        setStatus('reviewed');
+        return;
+      }
 
       setOutputPath(result.output);
       setStatus('done');

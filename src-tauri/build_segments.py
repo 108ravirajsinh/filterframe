@@ -66,8 +66,15 @@ def get_video_duration(video_path):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE
     )
-    info = json.loads(result.stdout)
-    return float(info['format']['duration'])
+
+    if result.returncode != 0:
+        raise ValueError('Could not read video — file may be missing or corrupted')
+
+    try:
+        info = json.loads(result.stdout)
+        return float(info['format']['duration'])
+    except (KeyError, ValueError, json.JSONDecodeError):
+        raise ValueError('Could not read video duration — file may be missing or corrupted')
 
 
 if __name__ == '__main__':
