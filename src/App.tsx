@@ -145,11 +145,17 @@ function App() {
 
   const runCut = async () => {
     if (!analysis) return;
+
+    const keepSegments = invertSegments(editableSegments, analysis.video_duration);
+    if (keepSegments.length === 0) {
+      setError('Nothing to keep — all content is flagged for removal. Remove some flagged segments before applying the filter.');
+      return;
+    }
+
     setStatus('cutting');
     setError('');
 
     try {
-      const keepSegments = invertSegments(editableSegments, analysis.video_duration);
       const segments = JSON.stringify(keepSegments);
       const command = Command.create('python', ['sidecar.py', 'cut', videoPath, segments]);
       const output = await command.execute();

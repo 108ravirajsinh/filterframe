@@ -7,10 +7,10 @@ import shutil
 
 def cut_video(video_path, keep_segments, output_path):
     if not keep_segments:
-        return {
-            'status': 'error',
-            'message': 'No keep segments provided'
-        }
+      return {
+        'status': 'error',
+        'message': 'Nothing to keep — all content is flagged for removal. Remove some flagged segments before applying the filter.'
+    }
 
     temp_dir = tempfile.mkdtemp(prefix='filterframe_cut_')
     segment_files = []
