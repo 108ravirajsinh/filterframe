@@ -54,7 +54,6 @@ def handle_cut(video_path, keep_segments):
 if __name__ == '__main__':
     try:
         if len(sys.argv) < 3:
-            print(json.dumps({'status': 'error', 'message': 'Usage: sidecar.py [analyze|cut] [video_path]'}))
             sys.exit(1)
 
         command = sys.argv[1]
@@ -71,10 +70,8 @@ if __name__ == '__main__':
         else:
             result = {'status': 'error', 'message': f'Unknown command: {command}'}
 
-        print(json.dumps(result))
         sys.stdout.flush()
 
     except Exception as e:
-        print(json.dumps({'status': 'error', 'message': f'Unexpected error: {str(e)}'}))
         sys.stdout.flush()
         sys.exit(1)

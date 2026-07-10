@@ -51,4 +51,3 @@ def extract_frames(video_path, fps=1):
 if __name__ == '__main__':
     video_path = sys.argv[1]
     result = extract_frames(video_path)
-    print(json.dumps(result, indent=2))

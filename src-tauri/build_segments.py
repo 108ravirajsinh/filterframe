@@ -88,12 +88,3 @@ if __name__ == '__main__':
     flagged_segments = group_timestamps(flagged_timestamps)
     keep_segments = invert_segments(flagged_segments, duration)
     keep_segments = filter_keep_segments(keep_segments)
-
-    print(json.dumps({
-        'status': 'ok',
-        'video_duration': round(duration, 2),
-        'flagged_segments': flagged_segments,
-        'flagged_segment_count': len(flagged_segments),
-        'keep_segments': keep_segments,
-        'keep_segment_count': len(keep_segments)
-    }, indent=2))

@@ -104,4 +104,3 @@ if __name__ == '__main__':
     output_path = build_output_path(video_path)
 
     result = cut_video(video_path, keep_segments, output_path)
-    print(json.dumps(result, indent=2))
