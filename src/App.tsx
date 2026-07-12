@@ -47,7 +47,6 @@ function invertSegments(flagged: FlaggedSegment[], duration: number): number[][]
     keep.push([Math.round(cursor * 100) / 100, Math.round(duration * 100) / 100]);
   }
 
-  // Filter out keep segments shorter than 3 seconds
   return keep.filter(seg => seg[1] - seg[0] >= 3.0);
 }
 
@@ -58,6 +57,8 @@ function App() {
   const [editableSegments, setEditableSegments] = useState<FlaggedSegment[]>([]);
   const [error, setError] = useState('');
   const [outputPath, setOutputPath] = useState('');
+  const [showWarning, setShowWarning] = useState(false);
+  const [warningMinutes, setWarningMinutes] = useState(0);
 
   const pickFile = async () => {
     const selected = await open({
@@ -71,15 +72,12 @@ function App() {
       setEditableSegments([]);
       setError('');
       setOutputPath('');
+      setShowWarning(false);
     }
   };
 
-  const runAnalyze = async () => {
-    if (!videoPath.trim()) {
-      setError('Select a video file first');
-      return;
-    }
-    setError('');
+  const startAnalysis = async () => {
+    setShowWarning(false);
     setStatus('analyzing');
     setAnalysis(null);
     setEditableSegments([]);
@@ -88,19 +86,21 @@ function App() {
       const command = Command.create('python', ['sidecar.py', 'analyze', videoPath]);
       const output = await command.execute();
       const raw = (output.stdout || output.stderr || '').trim();
-        if (!raw) {
-          setError('Analysis failed: Python returned no response. The process may have crashed.');
-          setStatus('idle');
-          return;
-        }
-        let result: AnalysisResult;
-        try {
-         result = JSON.parse(raw);
-        } catch {
-          setError(`Analysis failed: invalid response from Python. Details: ${raw.slice(0, 200)}`);
-          setStatus('idle');
-          return;
-        }
+
+      if (!raw) {
+        setError('Analysis failed: Python returned no response. The process may have crashed.');
+        setStatus('idle');
+        return;
+      }
+
+      let result: AnalysisResult;
+      try {
+        result = JSON.parse(raw);
+      } catch {
+        setError(`Analysis failed: invalid response from Python. Details: ${raw.slice(0, 200)}`);
+        setStatus('idle');
+        return;
+      }
 
       if (result.status === 'error') {
         setError(result.message || 'Analysis failed');
@@ -121,6 +121,32 @@ function App() {
       setError(`Error: ${e}`);
       setStatus('idle');
     }
+  };
+
+  const runAnalyze = async () => {
+    if (!videoPath.trim()) {
+      setError('Select a video file first');
+      return;
+    }
+    setError('');
+
+    try {
+      const durationCmd = Command.create('python', ['sidecar.py', 'duration', videoPath]);
+      const durationOut = await durationCmd.execute();
+      const durationRaw = (durationOut.stdout || '').trim();
+      if (durationRaw) {
+        const durationResult = JSON.parse(durationRaw);
+        if (durationResult.status === 'ok' && durationResult.duration > 2700) {
+          setWarningMinutes(Math.round(durationResult.duration / 60));
+          setShowWarning(true);
+          return;
+        }
+      }
+    } catch {
+      // Duration check failed — proceed anyway
+    }
+
+    await startAnalysis();
   };
 
   const updateSegment = (index: number, field: 'start' | 'end', value: number) => {
@@ -160,20 +186,21 @@ function App() {
       const command = Command.create('python', ['sidecar.py', 'cut', videoPath, segments]);
       const output = await command.execute();
       const raw = (output.stdout || output.stderr || '').trim();
-      
-        if (!raw) {
-          setError('Cut failed: Python returned no response.');
-          setStatus('reviewed');
-          return;
-        }
-        let result: any;
-        try {
-          result = JSON.parse(raw);
-        } catch {
-          setError(`Cut failed: invalid response from Python. Details: ${raw.slice(0, 200)}`);
-          setStatus('reviewed');
-          return;
-        }
+
+      if (!raw) {
+        setError('Cut failed: Python returned no response.');
+        setStatus('reviewed');
+        return;
+      }
+
+      let result: any;
+      try {
+        result = JSON.parse(raw);
+      } catch {
+        setError(`Cut failed: invalid response from Python. Details: ${raw.slice(0, 200)}`);
+        setStatus('reviewed');
+        return;
+      }
 
       if (result.status === 'error') {
         setError(result.message || 'Cut failed');
@@ -211,15 +238,32 @@ function App() {
         )}
       </div>
 
+      {/* Long video warning */}
+      {showWarning && (
+        <div style={{ margin: '1rem 0', padding: '1rem', border: '1px solid orange', borderRadius: '4px' }}>
+          <p style={{ margin: '0 0 0.75rem 0', color: 'orange' }}>
+            ⚠️ This video is {warningMinutes} minutes long. Analysis will take 5–10 minutes and the app will appear frozen. Do you want to continue?
+          </p>
+          <button onClick={startAnalysis} style={{ marginRight: '0.5rem' }}>
+            Yes, continue
+          </button>
+          <button onClick={() => setShowWarning(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+
       {/* Analyze button */}
-      {(status === 'idle' || status === 'reviewed' || status === 'done') && (
+      {(status === 'idle' || status === 'reviewed' || status === 'done') && !showWarning && (
         <button onClick={runAnalyze} style={{ marginRight: '1rem' }}>
           Start Analysis
         </button>
       )}
 
       {/* Status messages */}
-      {status === 'analyzing' && <p>Analyzing video... please wait.</p>}
+      {status === 'analyzing' && (
+        <p>Analyzing video... please wait. Long videos (30+ min) may take 5–10 minutes. Do not close the app.</p>
+      )}
       {status === 'cutting' && <p>Applying filter...</p>}
 
       {/* Error */}
@@ -293,7 +337,6 @@ function App() {
                 </tbody>
               </table>
 
-              {/* Add segment */}
               <button
                 onClick={addSegment}
                 style={{ marginTop: '0.5rem', marginRight: '1rem' }}
@@ -301,7 +344,6 @@ function App() {
                 + Add Segment
               </button>
 
-              {/* Apply filter */}
               {status === 'reviewed' && (
                 <button onClick={runCut} style={{ marginTop: '1rem' }}>
                   Apply Filter
@@ -313,17 +355,17 @@ function App() {
       )}
 
       {/* Done state */}
-        {status === 'done' && (
-          <div style={{ marginTop: '1rem' }}>
-            <p style={{ color: 'green' }}>Done. Saved as: {outputPath}</p>
-            <button
-              onClick={() => setStatus('reviewed')}
-              style={{ marginTop: '0.5rem' }}
-            >
-              Refine Segments
-            </button>
-          </div>
-        )}
+      {status === 'done' && (
+        <div style={{ marginTop: '1rem' }}>
+          <p style={{ color: 'green' }}>Done. Saved as: {outputPath}</p>
+          <button
+            onClick={() => setStatus('reviewed')}
+            style={{ marginTop: '0.5rem' }}
+          >
+            Refine Segments
+          </button>
+        </div>
+      )}
     </div>
   );
 }

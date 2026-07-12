@@ -59,8 +59,19 @@ if __name__ == '__main__':
         command = sys.argv[1]
         video_path = sys.argv[2]
 
-        if command == 'analyze':
+        if command == 'duration':
+            if not os.path.exists(video_path):
+                result = {'status': 'error', 'message': f'File not found: {video_path}'}
+            else:
+                try:
+                    duration = get_video_duration(video_path)
+                    result = {'status': 'ok', 'duration': round(duration, 2)}
+                except ValueError as e:
+                    result = {'status': 'error', 'message': str(e)}
+
+        elif command == 'analyze':
             result = handle_analyze(video_path)
+
         elif command == 'cut':
             if len(sys.argv) < 4:
                 result = {'status': 'error', 'message': 'cut command requires segments JSON'}
@@ -70,8 +81,10 @@ if __name__ == '__main__':
         else:
             result = {'status': 'error', 'message': f'Unknown command: {command}'}
 
+        print(json.dumps(result))
         sys.stdout.flush()
 
     except Exception as e:
+        print(json.dumps({'status': 'error', 'message': f'Unexpected error: {str(e)}'}))
         sys.stdout.flush()
         sys.exit(1)

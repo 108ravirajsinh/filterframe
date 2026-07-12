@@ -17,11 +17,18 @@ def extract_frames(video_path, fps=1):
         '-y'
     ]
     
-    result = subprocess.run(
+    try:
+        result = subprocess.run(
         command,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE
+        stderr=subprocess.PIPE,
+        timeout=600
     )
+    except subprocess.TimeoutExpired:
+        return {
+        'status': 'error',
+        'message': 'Frame extraction timed out. Video may be too long or corrupted.'
+    }
     
     if result.returncode != 0:
             stderr = result.stderr.decode('utf-8', errors='ignore')
