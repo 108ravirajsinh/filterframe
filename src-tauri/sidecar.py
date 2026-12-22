@@ -2,10 +2,6 @@ import sys
 import os
 import json
 
-script_dir = os.path.dirname(os.path.abspath(__file__))
-venv_packages = os.path.join(script_dir, 'venv', 'Lib', 'site-packages')
-sys.path.insert(0, venv_packages)
-
 from analyze_frames import analyze_video
 from build_segments import group_timestamps, invert_segments, filter_keep_segments, get_video_duration
 from cut_video import cut_video, build_output_path

@@ -15,6 +15,11 @@ src-tauri/test-images/
 src-tauri/test-videos/
 src-tauri/test-frames/
 src-tauri/venv/
+src-tauri/binaries/
+src-tauri/dist/
+src-tauri/build/
+src-tauri/spec/
+__pycache__/
 
 # Editor directories and files
 .vscode/*

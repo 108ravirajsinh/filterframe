@@ -83,7 +83,7 @@ function App() {
     setEditableSegments([]);
 
     try {
-      const command = Command.create('python', ['sidecar.py', 'analyze', videoPath]);
+      const command = Command.sidecar('binaries/sidecar', ['analyze', videoPath]);
       const output = await command.execute();
       const raw = (output.stdout || output.stderr || '').trim();
 
@@ -131,7 +131,7 @@ function App() {
     setError('');
 
     try {
-      const durationCmd = Command.create('python', ['sidecar.py', 'duration', videoPath]);
+      const durationCmd = Command.sidecar('binaries/sidecar', ['duration', videoPath]);
       const durationOut = await durationCmd.execute();
       const durationRaw = (durationOut.stdout || '').trim();
       if (durationRaw) {
@@ -183,7 +183,7 @@ function App() {
 
     try {
       const segments = JSON.stringify(keepSegments);
-      const command = Command.create('python', ['sidecar.py', 'cut', videoPath, segments]);
+      const command = Command.sidecar('binaries/sidecar', ['cut', videoPath, segments]);
       const output = await command.execute();
       const raw = (output.stdout || output.stderr || '').trim();
 

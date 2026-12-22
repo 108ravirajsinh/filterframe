@@ -3,13 +3,14 @@ import os
 import subprocess
 import json
 import tempfile
+from tools import find_tool
 
 def extract_frames(video_path, fps=1):
     # Create unique temp folder for this run
     temp_dir = tempfile.mkdtemp(prefix='filterframe_')
     
     command = [
-        'ffmpeg',
+        find_tool('ffmpeg'),
         '-i', video_path,
         '-vf', f'fps={fps}',
         '-q:v', '2',

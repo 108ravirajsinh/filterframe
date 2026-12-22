@@ -4,6 +4,7 @@ import json
 import subprocess
 import tempfile
 import shutil
+from tools import find_tool
 
 def cut_video(video_path, keep_segments, output_path):
     if not keep_segments:
@@ -23,7 +24,7 @@ def cut_video(video_path, keep_segments, output_path):
             segment_path = os.path.join(temp_dir, f'segment_{i:04d}.mp4')
 
             command = [
-                'ffmpeg',
+                find_tool('ffmpeg'),
                 '-ss', str(start),
                 '-to', str(end),
                 '-i', video_path,
@@ -55,7 +56,7 @@ def cut_video(video_path, keep_segments, output_path):
 
         # Step 3 - merge all segments into output file
         command = [
-            'ffmpeg',
+            find_tool('ffmpeg'),
             '-f', 'concat',
             '-safe', '0',
             '-i', concat_list,

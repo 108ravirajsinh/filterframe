@@ -1,0 +1,10 @@
+# Pinned deps for the sidecar.py PyInstaller build.
+# Resolved and verified together against Python 3.13 / sidecar.py on main.
+# Re-pin opencv-python-headless if you hit a DLL load error on Windows —
+# some headless builds lag behind on Windows wheel availability.
+
+nudenet==3.4.2
+numpy==2.5.2
+onnxruntime==1.28.0
+opencv-python-headless==5.0.0.93
+pyinstaller==6.22.1

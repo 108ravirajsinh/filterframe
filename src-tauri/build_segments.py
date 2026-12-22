@@ -56,9 +56,10 @@ def invert_segments(flagged_segments, video_duration):
 
 def get_video_duration(video_path):
     import subprocess
+    from tools import find_tool
     result = subprocess.run(
         [
-            'ffprobe', '-v', 'error',
+            find_tool('ffprobe'), '-v', 'error',
             '-show_entries', 'format=duration',
             '-of', 'json',
             video_path
