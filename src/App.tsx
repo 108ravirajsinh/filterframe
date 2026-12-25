@@ -40,7 +40,8 @@ function invertSegments(flagged: FlaggedSegment[], duration: number): number[][]
     if (cursor < seg.start) {
       keep.push([Math.round(cursor * 100) / 100, Math.round(seg.start * 100) / 100]);
     }
-    cursor = seg.end;
+    // Never move backward: overlapping segments must not bring flagged footage back.
+    cursor = Math.max(cursor, seg.end);
   }
 
   if (cursor < duration) {

@@ -47,7 +47,7 @@ def invert_segments(flagged_segments, video_duration):
     for seg in flagged_segments:
         if cursor < seg['start']:
             keep.append([round(cursor, 2), round(seg['start'], 2)])
-        cursor = seg['end']
+        cursor = max(cursor, seg['end'])
 
     if cursor < video_duration:
         keep.append([round(cursor, 2), round(video_duration, 2)])

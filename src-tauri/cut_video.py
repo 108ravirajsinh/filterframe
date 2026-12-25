@@ -116,9 +116,12 @@ def cut_video(video_path, keep_segments, output_path):
 
         # Step 2 - write concat list
         concat_list = os.path.join(temp_dir, 'concat_list.txt')
-        with open(concat_list, 'w') as f:
+        # UTF-8 and escaped quotes, so user names like O'Brien or non-English
+        # names in the temp folder path do not break the merge step.
+        with open(concat_list, 'w', encoding='utf-8') as f:
             for seg in segment_files:
-                f.write(f"file '{seg}'\n")
+                escaped = seg.replace("'", "'\\''")
+                f.write(f"file '{escaped}'\n")
 
         # Step 3 - merge all segments into output file
         command = [

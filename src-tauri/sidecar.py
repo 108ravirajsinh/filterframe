@@ -22,6 +22,9 @@ def handle_analyze(video_path):
 
     duration = get_video_duration(video_path)
     flagged_segments = group_timestamps(flagged_timestamps)
+    # The padding can push the last segment past the end of the video.
+    for seg in flagged_segments:
+        seg['end'] = min(seg['end'], round(duration, 2))
     keep_segments = invert_segments(flagged_segments, duration)
     keep_segments = filter_keep_segments(keep_segments)
 
