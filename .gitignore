@@ -20,6 +20,7 @@ src-tauri/dist/
 src-tauri/build/
 src-tauri/spec/
 __pycache__/
+src-tauri/venv-probe/
 
 # Editor directories and files
 .vscode/*
