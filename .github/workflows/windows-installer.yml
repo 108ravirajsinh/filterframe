@@ -1,7 +1,7 @@
 name: Windows installer
 
-# Builds the installer on a clean Windows machine and tests the packed
-# sidecar with no Python or FFmpeg available. Download the result from the
+# Builds the installer on a clean Windows machine, installs it, and tests the
+# installed app with no Python or other FFmpeg available. Download the result from the
 # run page, under "Artifacts".
 on:
   push:
@@ -67,21 +67,31 @@ jobs:
           npm run tauri build
           if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
 
-      - name: Test the packed sidecar
+      - name: Install it and test the installed app
         run: |
-          $app = Resolve-Path "src-tauri\target\release"
+          function Fail($message) { Write-Host "::error::$message"; exit 1 }
+          $setup = @(Get-ChildItem "src-tauri\target\release\bundle\nsis\*-setup.exe")
+          if ($setup.Count -ne 1) { Fail "expected 1 installer, found $($setup.Count)" }
+          $run = Start-Process $setup[0].FullName -ArgumentList "/S" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { Fail "the installer failed with exit code $($run.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\filterframe"
+          foreach ($f in "filterframe.exe", "sidecar.exe", "ffmpeg.exe", "ffprobe.exe", "_internal\nudenet\320n.onnx") {
+            if (-not (Test-Path "$app\$f")) { Fail "$f is missing after install" }
+          }
           $clip = "$env:RUNNER_TEMP\clip.mp4"
           # Only Windows itself stays on PATH: no Python, no other FFmpeg.
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           & "$app\ffmpeg.exe" -loglevel error -y -f lavfi -i "testsrc=duration=20:size=640x360:rate=25" -c:v mpeg4 -g 25 $clip
-          if ($LASTEXITCODE -ne 0) { throw "could not make the test clip" }
-          $a = & "$app\sidecar.exe" analyze $clip | ConvertFrom-Json
-          if ($a.status -ne "ok" -or $a.frames_analyzed -lt 19) { throw "analyze failed: $($a | ConvertTo-Json -Compress)" }
-          $c = & "$app\sidecar.exe" cut $clip "[[0,5],[10,20]]" | ConvertFrom-Json
-          if ($c.status -ne "ok") { throw "cut failed: $($c | ConvertTo-Json -Compress)" }
-          $d = & "$app\sidecar.exe" duration $c.output | ConvertFrom-Json
-          if ([math]::Abs($d.duration - 15) -gt 1.5) { throw "wrong length after cut: $($d.duration)" }
-          Write-Host "Packed sidecar works: $($a.frames_analyzed) frames, cut to $($d.duration) s"
+          if ($LASTEXITCODE -ne 0) { Fail "could not make the test clip" }
+          $out = "$(& "$app\sidecar.exe" analyze $clip)"
+          $a = $out | ConvertFrom-Json
+          if ($a.status -ne "ok" -or $a.frames_analyzed -lt 19) { Fail "analyze failed: $out" }
+          $out = "$(& "$app\sidecar.exe" cut $clip "[[0,5],[10,20]]")"
+          $c = $out | ConvertFrom-Json
+          if ($c.status -ne "ok") { Fail "cut failed: $out" }
+          $d = "$(& "$app\sidecar.exe" duration $c.output)" | ConvertFrom-Json
+          if ([math]::Abs($d.duration - 15) -gt 1.5) { Fail "wrong length after cut: $($d.duration)" }
+          Write-Host "Installed app works: $($a.frames_analyzed) frames, cut to $($d.duration) s"
 
       - uses: actions/upload-artifact@v7
         with:

@@ -18,7 +18,9 @@ FLAGGED_CLASSES = [
     'BUTTOCKS_EXPOSED',
 ]
 
-CONFIDENCE_THRESHOLD = 0.6
+# Low on purpose: a false hit costs one click in the review screen, a miss
+# leaves explicit footage in the output.
+CONFIDENCE_THRESHOLD = 0.3
 
 def analyze_video(video_path, fps=1):
     # Step 1 - extract frames
