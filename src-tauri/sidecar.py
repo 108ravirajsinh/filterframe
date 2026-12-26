@@ -2,7 +2,6 @@ import sys
 import os
 import json
 
-from analyze_frames import analyze_video
 from build_segments import group_timestamps, invert_segments, filter_keep_segments, get_video_duration
 from cut_video import cut_video, build_output_path
 
@@ -30,6 +29,10 @@ def unread_warning(checked_seconds, duration):
 def handle_analyze(video_path, on_progress=None):
     if not os.path.exists(video_path):
         return {'status': 'error', 'message': f'File not found: {video_path}'}
+
+    # Loaded only here. The detectors are slow to load, and the quick length
+    # check before an analysis does not need them.
+    from analyze_frames import analyze_video
 
     analysis = analyze_video(video_path, on_progress=on_progress)
     if analysis['status'] == 'error':

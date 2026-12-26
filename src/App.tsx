@@ -186,6 +186,11 @@ function App() {
       return;
     }
     setError('');
+    setShowWarning(false);
+    setProgress(null);
+    // Show the progress bar right away. The length check below takes a moment.
+    const previousStatus = status;
+    setStatus('analyzing');
 
     try {
       const durationCmd = Command.sidecar('binaries/sidecar', ['duration', videoPath]);
@@ -196,6 +201,7 @@ function App() {
         if (durationResult.status === 'ok' && durationResult.duration > 2700) {
           setWarningMinutes(Math.round(durationResult.duration / 60));
           setShowWarning(true);
+          setStatus(previousStatus);
           return;
         }
       }
