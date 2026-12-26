@@ -84,4 +84,4 @@ def analyze_video(video_path, fps=1):
 
 if __name__ == '__main__':
     video_path = sys.argv[1]
-    result = analyze_video(video_path)
+    result = analyze_video(video_path)

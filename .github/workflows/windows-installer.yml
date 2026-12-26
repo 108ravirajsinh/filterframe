@@ -65,7 +65,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force src-tauri\models | Out-Null
           $model = "src-tauri\models\nsfw_classifier.onnx"
-          curl.exe -fL --retry 3 -o $model "https://github.com/$env:GITHUB_REPOSITORY/releases/download/model-v1/nsfw_classifier.onnx"
+          curl.exe -fL --retry 3 -o $model "https://github.com/$env:GITHUB_REPOSITORY/releases/download/Model-v1/nsfw_classifier.onnx"
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::could not download the model from the model-v1 release"; exit 1 }
           $hash = (Get-FileHash $model -Algorithm SHA256).Hash
           if ($hash -ne $env:MODEL_SHA256) { Write-Host "::error::the model file is not the expected one: $hash"; exit 1 }
