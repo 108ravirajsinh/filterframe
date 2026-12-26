@@ -20,6 +20,8 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      MODEL_SHA256: B28EEB80FAC78BFEF733B7C17D335D15C76D2FCB29A882C229C747167EB46023
     defaults:
       run:
         shell: pwsh
@@ -59,6 +61,15 @@ jobs:
           if ($info -match "--enable-(gpl|nonfree)") { throw "This is not the LGPL build of FFmpeg" }
           "FFMPEG_BIN=$bin" >> $env:GITHUB_ENV
 
+      - name: Download the classifier model
+        run: |
+          New-Item -ItemType Directory -Force src-tauri\models | Out-Null
+          $model = "src-tauri\models\nsfw_classifier.onnx"
+          curl.exe -fL --retry 3 -o $model "https://github.com/$env:GITHUB_REPOSITORY/releases/download/model-v1/nsfw_classifier.onnx"
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::could not download the model from the model-v1 release"; exit 1 }
+          $hash = (Get-FileHash $model -Algorithm SHA256).Hash
+          if ($hash -ne $env:MODEL_SHA256) { Write-Host "::error::the model file is not the expected one: $hash"; exit 1 }
+
       - name: Build the sidecar
         run: ./src-tauri/build_sidecar.ps1 -FfmpegDir $env:FFMPEG_BIN
 
@@ -75,7 +86,7 @@ jobs:
           $run = Start-Process $setup[0].FullName -ArgumentList "/S" -Wait -PassThru
           if ($run.ExitCode -ne 0) { Fail "the installer failed with exit code $($run.ExitCode)" }
           $app = "$env:LOCALAPPDATA\filterframe"
-          foreach ($f in "filterframe.exe", "sidecar.exe", "ffmpeg.exe", "ffprobe.exe", "_internal\nudenet\320n.onnx") {
+          foreach ($f in "filterframe.exe", "sidecar.exe", "ffmpeg.exe", "ffprobe.exe", "_internal\nudenet\320n.onnx", "_internal\models\nsfw_classifier.onnx") {
             if (-not (Test-Path "$app\$f")) { Fail "$f is missing after install" }
           }
           $clip = "$env:RUNNER_TEMP\clip.mp4"

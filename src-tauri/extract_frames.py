@@ -14,7 +14,7 @@ def extract_frames(video_path, fps=1):
         '-i', video_path,
         '-vf', f'fps={fps}',
         '-q:v', '2',
-        os.path.join(temp_dir, 'frame_%04d.jpg'),
+        os.path.join(temp_dir, 'frame_%06d.jpg'),
         '-y'
     ]
     

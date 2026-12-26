@@ -16,6 +16,7 @@ src-tauri/test-videos/
 src-tauri/test-frames/
 src-tauri/venv/
 src-tauri/binaries/
+src-tauri/models/
 src-tauri/dist/
 src-tauri/build/
 src-tauri/spec/

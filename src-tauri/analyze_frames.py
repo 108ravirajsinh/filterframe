@@ -8,6 +8,7 @@ venv_packages = os.path.join(script_dir, 'venv', 'Lib', 'site-packages')
 sys.path.insert(0, venv_packages)
 
 from nudenet import NudeDetector
+from classifier import FrameClassifier, load_image
 from extract_frames import extract_frames
 
 FLAGGED_CLASSES = [
@@ -22,6 +23,11 @@ FLAGGED_CLASSES = [
 # leaves explicit footage in the output.
 CONFIDENCE_THRESHOLD = 0.3
 
+# The whole-frame classifier catches scenes where no body part is clearly
+# visible. Its scores are nearly all-or-nothing, so a high cutoff costs little.
+CLASSIFIER_THRESHOLD = 0.9
+CLASSIFIER_CLASS = 'WHOLE_FRAME_MATCH'
+
 def analyze_video(video_path, fps=1):
     # Step 1 - extract frames
     extraction = extract_frames(video_path, fps)
@@ -33,18 +39,24 @@ def analyze_video(video_path, fps=1):
     
     try:
         detector = NudeDetector()
+        classifier = FrameClassifier()
         flagged_timestamps = []
 
-        # Step 2 - run NudeNet on each frame
+        # Step 2 - run both detectors on each frame
         for i, frame_path in enumerate(frames):
             timestamp = i / fps  # frame index to seconds
-            results = detector.detect(frame_path)
+            image = load_image(frame_path)
+            results = detector.detect(image)
 
             hits = [
                 r for r in results
                 if r['class'] in FLAGGED_CLASSES
                 and r['score'] >= CONFIDENCE_THRESHOLD
             ]
+
+            frame_score = classifier.score(image)
+            if frame_score >= CLASSIFIER_THRESHOLD:
+                hits.append({'class': CLASSIFIER_CLASS, 'score': frame_score})
 
             if hits:
                 flagged_timestamps.append({
@@ -72,4 +84,4 @@ def analyze_video(video_path, fps=1):
 
 if __name__ == '__main__':
     video_path = sys.argv[1]
-    result = analyze_video(video_path)
+    result = analyze_video(video_path)

@@ -58,6 +58,7 @@ function App() {
   const [editableSegments, setEditableSegments] = useState<FlaggedSegment[]>([]);
   const [error, setError] = useState('');
   const [outputPath, setOutputPath] = useState('');
+  const [extraRemoved, setExtraRemoved] = useState(0);
   const [showWarning, setShowWarning] = useState(false);
   const [warningMinutes, setWarningMinutes] = useState(0);
 
@@ -210,6 +211,7 @@ function App() {
       }
 
       setOutputPath(result.output);
+      setExtraRemoved(result.extra_removed_seconds ?? 0);
       setStatus('done');
     } catch (e) {
       setError(`Error: ${e}`);
@@ -243,7 +245,7 @@ function App() {
       {showWarning && (
         <div style={{ margin: '1rem 0', padding: '1rem', border: '1px solid orange', borderRadius: '4px' }}>
           <p style={{ margin: '0 0 0.75rem 0', color: 'orange' }}>
-            ⚠️ This video is {warningMinutes} minutes long. Analysis will take 5–10 minutes and the app will appear frozen. Do you want to continue?
+            ⚠️ This video is {warningMinutes} minutes long. Analysis can take 10–20 minutes, or longer on an older computer, and the app will appear frozen. Do you want to continue?
           </p>
           <button onClick={startAnalysis} style={{ marginRight: '0.5rem' }}>
             Yes, continue
@@ -263,7 +265,7 @@ function App() {
 
       {/* Status messages */}
       {status === 'analyzing' && (
-        <p>Analyzing video... please wait. Long videos (30+ min) may take 5–10 minutes. Do not close the app.</p>
+        <p>Analyzing video... please wait. Long videos (30+ min) can take 10–20 minutes or more. Do not close the app.</p>
       )}
       {status === 'cutting' && <p>Applying filter...</p>}
 
@@ -359,6 +361,11 @@ function App() {
       {status === 'done' && (
         <div style={{ marginTop: '1rem' }}>
           <p style={{ color: 'green' }}>Done. Saved as: {outputPath}</p>
+          {extraRemoved >= 1 && (
+            <p style={{ color: 'orange' }}>
+              {Math.round(extraRemoved)} extra seconds of clean footage were also removed, because this video can only be cut at certain points.
+            </p>
+          )}
           <button
             onClick={() => setStatus('reviewed')}
             style={{ marginTop: '0.5rem' }}
@@ -371,4 +378,4 @@ function App() {
   );
 }
 
-export default App;
+export default App;

@@ -59,10 +59,15 @@ if (-not $StageOnly) {
     if (-not (Test-Path $modelPath)) { throw "Could not find 320n.onnx at $modelPath" }
     Write-Host "Bundling model from: $modelPath"
 
+    # The whole-frame classifier model, made by convert_classifier.py.
+    $classifierModel = Join-Path $scriptDir "models\nsfw_classifier.onnx"
+    if (-not (Test-Path $classifierModel)) { throw "Missing $classifierModel. Run convert_classifier.py first, or download it from the model-v1 release on GitHub." }
+
     $pyinstallerArgs = @(
         "--onedir",
         "--name", "sidecar",
         "--add-data", "$modelPath;nudenet",
+        "--add-data", "$classifierModel;models",
         $sidecarSource,
         "--distpath", $distDir,
         "--workpath", (Join-Path $scriptDir "build"),
