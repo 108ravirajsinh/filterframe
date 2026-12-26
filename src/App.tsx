@@ -17,6 +17,52 @@ interface AnalysisResult {
   flagged_count: number;
   flagged_segments: FlaggedSegment[];
   keep_segments: number[][];
+  warning?: string | null;
+}
+
+interface Progress {
+  stage: string;
+  done: number;
+  total: number;
+  secondsLeft: number | null;
+}
+
+// Run the analysis and report progress as it goes. Resolves with the last line,
+// which is the result.
+function runAnalysis(
+  videoPath: string,
+  onProgress: (stage: string, done: number, total: number) => void
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const command = Command.sidecar('binaries/sidecar', ['analyze', videoPath, '--progress']);
+    let result = '';
+    let errors = '';
+
+    command.stdout.on('data', line => {
+      const text = line.trim();
+      if (!text) return;
+      try {
+        const message = JSON.parse(text);
+        if (message.status === 'progress') {
+          onProgress(message.stage, message.done, message.total);
+          return;
+        }
+      } catch {
+        // Not JSON. Keep it, so the caller can show it as an error.
+      }
+      result = text;
+    });
+    command.stderr.on('data', line => { errors += line; });
+    command.on('close', () => resolve(result || errors.trim()));
+    command.on('error', message => reject(message));
+    command.spawn().catch(reject);
+  });
+}
+
+function formatLeft(seconds: number): string {
+  if (seconds < 10) return 'Almost done.';
+  if (seconds < 90) return `About ${Math.ceil(seconds / 10) * 10} seconds left.`;
+  return `About ${Math.round(seconds / 60)} minutes left.`;
 }
 
 function formatTime(seconds: number): string {
@@ -61,6 +107,7 @@ function App() {
   const [extraRemoved, setExtraRemoved] = useState(0);
   const [showWarning, setShowWarning] = useState(false);
   const [warningMinutes, setWarningMinutes] = useState(0);
+  const [progress, setProgress] = useState<Progress | null>(null);
 
   const pickFile = async () => {
     const selected = await open({
@@ -83,11 +130,19 @@ function App() {
     setStatus('analyzing');
     setAnalysis(null);
     setEditableSegments([]);
+    setProgress(null);
 
     try {
-      const command = Command.sidecar('binaries/sidecar', ['analyze', videoPath]);
-      const output = await command.execute();
-      const raw = (output.stdout || output.stderr || '').trim();
+      let firstFrameAt = 0;
+      const raw = await runAnalysis(videoPath, (stage, done, total) => {
+        const now = Date.now();
+        if (done === 1) firstFrameAt = now;
+        // The first frames are not a fair sample, so wait before estimating.
+        const secondsLeft = done >= 10
+          ? (now - firstFrameAt) / 1000 / (done - 1) * (total - done)
+          : null;
+        setProgress({ stage, done, total, secondsLeft });
+      });
 
       if (!raw) {
         setError('Analysis failed: Python returned no response. The process may have crashed.');
@@ -245,7 +300,7 @@ function App() {
       {showWarning && (
         <div style={{ margin: '1rem 0', padding: '1rem', border: '1px solid orange', borderRadius: '4px' }}>
           <p style={{ margin: '0 0 0.75rem 0', color: 'orange' }}>
-            ⚠️ This video is {warningMinutes} minutes long. Analysis can take 10–20 minutes, or longer on an older computer, and the app will appear frozen. Do you want to continue?
+            ⚠️ This video is {warningMinutes} minutes long. Analysis usually takes about half the length of the video, and longer on an older computer. You will see the progress and the time left. Do you want to continue?
           </p>
           <button onClick={startAnalysis} style={{ marginRight: '0.5rem' }}>
             Yes, continue
@@ -265,7 +320,19 @@ function App() {
 
       {/* Status messages */}
       {status === 'analyzing' && (
-        <p>Analyzing video... please wait. Long videos (30+ min) can take 10–20 minutes or more. Do not close the app.</p>
+        <div style={{ marginTop: '1rem', maxWidth: '480px' }}>
+          <progress
+            aria-label="Analysis progress"
+            style={{ width: '100%', height: '1rem' }}
+            {...(progress && progress.total > 0 ? { value: progress.done, max: progress.total } : {})}
+          />
+          <p style={{ margin: '0.5rem 0 0 0' }}>
+            {progress && progress.total > 0
+              ? `Checking frame ${progress.done} of ${progress.total} (${Math.floor(progress.done / progress.total * 100)}%). ${progress.secondsLeft === null ? 'Working out the time left...' : formatLeft(progress.secondsLeft)}`
+              : 'Reading the video...'}
+          </p>
+          <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: '#888' }}>Do not close the app.</p>
+        </div>
       )}
       {status === 'cutting' && <p>Applying filter...</p>}
 
@@ -281,8 +348,14 @@ function App() {
             Flagged: {analysis.flagged_count}
           </p>
 
+          {analysis.warning && (
+            <p role="alert" style={{ color: 'orange', fontWeight: 'bold' }}>{analysis.warning}</p>
+          )}
+
           {editableSegments.length === 0 ? (
-            <p>No content found to filter. Video is clean.</p>
+            <p>{analysis.warning
+              ? 'Nothing was found in the part that could be checked.'
+              : 'No content found to filter. Video is clean.'}</p>
           ) : (
             <>
               <h3>Flagged Segments <span style={{ fontSize: '0.8rem', fontWeight: 'normal', color: '#aaa' }}>(edit start/end in seconds)</span></h3>

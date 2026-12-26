@@ -7,11 +7,31 @@ from build_segments import group_timestamps, invert_segments, filter_keep_segmen
 from cut_video import cut_video, build_output_path
 
 
-def handle_analyze(video_path):
+def print_progress(stage, done, total):
+    # One JSON line per step. The app reads these while the analysis runs.
+    print(json.dumps({'status': 'progress', 'stage': stage, 'done': done, 'total': total}), flush=True)
+
+
+def clock(seconds):
+    return f'{int(seconds) // 60}:{int(seconds) % 60:02d}'
+
+
+def unread_warning(checked_seconds, duration):
+    """FFmpeg can give up partway through a damaged file without failing. Say so,
+    or the app would call a video clean after seeing only part of it."""
+    missing = duration - checked_seconds
+    if missing <= max(3, duration * 0.02):
+        return None
+    return (f'Only {clock(checked_seconds)} of {clock(duration)} could be checked. '
+            'The rest may be damaged, or have sound but no picture. '
+            'Do not treat this video as clean.')
+
+
+def handle_analyze(video_path, on_progress=None):
     if not os.path.exists(video_path):
         return {'status': 'error', 'message': f'File not found: {video_path}'}
 
-    analysis = analyze_video(video_path)
+    analysis = analyze_video(video_path, on_progress=on_progress)
     if analysis['status'] == 'error':
         return analysis
 
@@ -35,7 +55,8 @@ def handle_analyze(video_path):
         'frames_analyzed': analysis['frames_analyzed'],
         'flagged_count': analysis['flagged_count'],
         'flagged_segments': flagged_segments,
-        'keep_segments': keep_segments
+        'keep_segments': keep_segments,
+        'warning': unread_warning(analysis['frames_analyzed'], duration)
     }
 
 
@@ -69,7 +90,9 @@ if __name__ == '__main__':
                     result = {'status': 'error', 'message': str(e)}
 
         elif command == 'analyze':
-            result = handle_analyze(video_path)
+            # Without --progress the only output is the final result.
+            show = '--progress' in sys.argv[3:]
+            result = handle_analyze(video_path, print_progress if show else None)
 
         elif command == 'cut':
             if len(sys.argv) < 4:

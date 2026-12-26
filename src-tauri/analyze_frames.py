@@ -1,74 +1,38 @@
-import sys
-import os
-import json
 import shutil
-
-script_dir = os.path.dirname(os.path.abspath(__file__))
-venv_packages = os.path.join(script_dir, 'venv', 'Lib', 'site-packages')
-sys.path.insert(0, venv_packages)
+import sys
 
 from nudenet import NudeDetector
 from classifier import FrameClassifier, load_image
+from decide import FLAGGED_CLASSES, decide  # FLAGGED_CLASSES is used by the test scripts
 from extract_frames import extract_frames
 
-FLAGGED_CLASSES = [
-    'FEMALE_GENITALIA_EXPOSED',
-    'FEMALE_BREAST_EXPOSED',
-    'MALE_GENITALIA_EXPOSED',
-    'ANUS_EXPOSED',
-    'BUTTOCKS_EXPOSED',
-]
 
-# Low on purpose: a false hit costs one click in the review screen, a miss
-# leaves explicit footage in the output.
-CONFIDENCE_THRESHOLD = 0.3
+def analyze_video(video_path, fps=1, on_progress=None):
+    """on_progress(stage, done, total) is called as the work moves along."""
+    report = on_progress or (lambda stage, done, total: None)
 
-# The whole-frame classifier catches scenes where no body part is clearly
-# visible. Its scores are nearly all-or-nothing, so a high cutoff costs little.
-CLASSIFIER_THRESHOLD = 0.9
-CLASSIFIER_CLASS = 'WHOLE_FRAME_MATCH'
-
-def analyze_video(video_path, fps=1):
     # Step 1 - extract frames
+    report('reading', 0, 0)
     extraction = extract_frames(video_path, fps)
     if extraction['status'] == 'error':
         return extraction
 
     temp_dir = extraction['temp_dir']
     frames = extraction['frames']
-    
+
     try:
+        # Step 2 - run both detectors on each frame
         detector = NudeDetector()
         classifier = FrameClassifier()
-        flagged_timestamps = []
-
-        # Step 2 - run both detectors on each frame
+        scored = []
+        report('checking', 0, len(frames))
         for i, frame_path in enumerate(frames):
-            timestamp = i / fps  # frame index to seconds
             image = load_image(frame_path)
-            results = detector.detect(image)
+            scored.append((i / fps, detector.detect(image), classifier.score(image)))
+            report('checking', i + 1, len(frames))
 
-            hits = [
-                r for r in results
-                if r['class'] in FLAGGED_CLASSES
-                and r['score'] >= CONFIDENCE_THRESHOLD
-            ]
-
-            frame_score = classifier.score(image)
-            if frame_score >= CLASSIFIER_THRESHOLD:
-                hits.append({'class': CLASSIFIER_CLASS, 'score': frame_score})
-
-            if hits:
-                flagged_timestamps.append({
-                    'timestamp': round(timestamp, 2),
-                    'detections': [
-                        {
-                            'class': h['class'],
-                            'confidence': round(h['score'], 3)
-                        }
-                        for h in hits
-                    ]
-                })
+        # Step 3 - decide which seconds to flag
+        flagged_timestamps = decide(scored)
 
         return {
             'status': 'ok',
@@ -82,6 +46,6 @@ def analyze_video(video_path, fps=1):
         # Always clean up temp frames
         shutil.rmtree(temp_dir, ignore_errors=True)
 
+
 if __name__ == '__main__':
-    video_path = sys.argv[1]
-    result = analyze_video(video_path)
+    print(analyze_video(sys.argv[1]))

@@ -22,6 +22,7 @@ src-tauri/build/
 src-tauri/spec/
 __pycache__/
 src-tauri/venv-probe/
+tools/
 
 # Editor directories and files
 .vscode/*
@@ -33,3 +34,5 @@ src-tauri/venv-probe/
 *.njsproj
 *.sln
 *.sw?
+src-tauri/scores/
+CLAUDE.md

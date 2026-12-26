@@ -7,7 +7,16 @@
     "opener:default",
     "dialog:default",
     "shell:allow-kill",
-    "shell:allow-spawn",
+    {
+      "identifier": "shell:allow-spawn",
+      "allow": [
+        {
+          "name": "binaries/sidecar",
+          "sidecar": true,
+          "args": true
+        }
+      ]
+    },
     {
       "identifier": "shell:allow-execute",
       "allow": [
