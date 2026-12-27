@@ -1,8 +1,30 @@
-# FilterFrame
+<p align="center">
+  <img src="docs/images/hero.webp" alt="FilterFrame: film frames pass through a scanner. Flagged frames turn red and drop out, the rest move on." width="100%">
+</p>
 
-A Windows desktop app that finds explicit scenes in a video, lets you review them, and saves a copy with those scenes cut out.
+<h1 align="center">FilterFrame</h1>
 
-It is made for people who want to check a downloaded video before watching it with family. Everything runs on your own computer. Your videos are never uploaded.
+<p align="center">
+  <b>Check a video before you watch it with family.</b><br>
+  A Windows app that finds explicit scenes, lets you review them, and saves a copy without them.
+</p>
+
+<p align="center">
+  <a href="https://github.com/108ravirajsinh/filterframe/actions/workflows/windows-installer.yml"><img src="https://github.com/108ravirajsinh/filterframe/actions/workflows/windows-installer.yml/badge.svg?branch=main" alt="Build status"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1a302e" alt="Windows 10 and 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-1a302e" alt="Licence: AGPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="#download">Download</a> ·
+  <a href="#how-to-use-it">How to use it</a> ·
+  <a href="#known-limits">Known limits</a> ·
+  <a href="#run-it-from-the-source-code">Source code</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/why.webp" alt="Private: nothing is uploaded. You decide: nothing is cut unseen. Original kept: it is never changed. Free and open: no account, no adverts." width="100%">
+</p>
 
 > **Always check the result yourself.** FilterFrame can miss scenes. Watch the filtered copy, or at least skim it, before you show it to anyone.
 
@@ -20,10 +42,19 @@ You need Windows 10 or 11 (64-bit).
 
 ## How to use it
 
+<p align="center">
+  <img src="docs/images/steps.webp" alt="Four steps: choose a video file, check one picture per second, review the list, save a copy without the scenes" width="100%">
+</p>
+
 1. Choose a video file (MP4, MKV, AVI or MOV).
-2. Click **Start Analysis**. A progress bar shows how much is left.
+2. Click **Start Analysis**. A progress bar shows how much is left, and you can cancel at any time.
 3. Check the list of flagged scenes. You can change the times, remove a row or add your own.
 4. Click **Apply Filter**.
+
+<p align="center">
+  <img src="docs/images/app.webp" alt="The review screen: a list of flagged scenes with start and end times, the reason, and a Remove button" width="100%"><br>
+  <sub>The review screen, with example data.</sub>
+</p>
 
 The new video is saved in the same folder, with `_filtered` at the end of its name. Your original video is never changed.
 
