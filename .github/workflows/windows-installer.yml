@@ -121,6 +121,21 @@ jobs:
           if ($c.status -ne "ok") { Fail "cut failed: $out" }
           $d = "$(& "$app\sidecar.exe" duration $c.output)" | ConvertFrom-Json
           if ([math]::Abs($d.duration - 15) -gt 1.5) { Fail "wrong length after cut: $($d.duration)" }
+          # MKV with B-frames: FFmpeg can start a piece one keyframe too early, which
+          # brings a cut scene back. The scene to cut (22 to 38 s) is white here.
+          $mkv = "$env:RUNNER_TEMP\leak.mkv"
+          & "$app\ffmpeg.exe" -loglevel error -y -f lavfi -i "color=black:s=320x180:r=25:d=60" -vf "drawbox=c=white:t=fill:enable='gte(t,22)*lt(t,38)'" -c:v mpeg4 -bf 2 -g 200 -sc_threshold 1000000000 $mkv
+          if ($LASTEXITCODE -ne 0) { Fail "could not make the MKV test clip" }
+          $out = "$(& "$app\sidecar.exe" cut $mkv "[[0,21.9],[38.1,60]]")"
+          $m = $out | ConvertFrom-Json
+          if ($m.status -ne "ok") { Fail "MKV cut failed: $out" }
+          $raw = "$env:RUNNER_TEMP\leak.raw"
+          & "$app\ffmpeg.exe" -loglevel error -y -i $m.output -map 0:v -vf "scale=1:1,format=gray" -fps_mode passthrough -f rawvideo $raw
+          if ($LASTEXITCODE -ne 0) { Fail "could not read the filtered MKV" }
+          $pixels = [IO.File]::ReadAllBytes($raw)
+          $white = @($pixels | Where-Object { $_ -gt 128 }).Count
+          # A few pictures at the edge are fine, the leak is 150 or more.
+          if ($pixels.Count -lt 900 -or $white -gt 5) { Fail "cut scene is still in the MKV: $white of $($pixels.Count) pictures" }
           Write-Host "Installed app works: $($a.frames_analyzed) frames, cut to $($d.duration) s"
 
       - uses: actions/upload-artifact@v7

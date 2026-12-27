@@ -3,7 +3,9 @@ import os
 import json
 
 from build_segments import group_timestamps, invert_segments, filter_keep_segments, get_video_duration
+from child_processes import end_children_with_this_process
 from cut_video import cut_video, build_output_path
+from temp_folders import delete_leftovers
 
 
 def print_progress(stage, done, total):
@@ -15,12 +17,14 @@ def clock(seconds):
     return f'{int(seconds) // 60}:{int(seconds) % 60:02d}'
 
 
-def unread_warning(checked_seconds, duration):
+def unread_warning(checked_seconds, duration, unread_seconds=0):
     """FFmpeg can give up partway through a damaged file without failing. Say so,
-    or the app would call a video clean after seeing only part of it."""
+    or the app would call a video clean after seeing only part of it.
+    unread_seconds is the length of the holes in the middle."""
     missing = duration - checked_seconds
-    if missing <= max(3, duration * 0.02):
+    if missing <= max(3, duration * 0.02) and unread_seconds < 2:
         return None
+    checked_seconds = max(0, checked_seconds - unread_seconds)
     return (f'Only {clock(checked_seconds)} of {clock(duration)} could be checked. '
             'The rest may be damaged, or have sound but no picture. '
             'Do not treat this video as clean.')
@@ -59,7 +63,8 @@ def handle_analyze(video_path, on_progress=None):
         'flagged_count': analysis['flagged_count'],
         'flagged_segments': flagged_segments,
         'keep_segments': keep_segments,
-        'warning': unread_warning(analysis['frames_analyzed'], duration)
+        'warning': unread_warning(
+            analysis['frames_analyzed'], duration, analysis['unread_seconds'])
     }
 
 
@@ -76,13 +81,19 @@ def handle_cut(video_path, keep_segments):
 
 if __name__ == '__main__':
     try:
-        if len(sys.argv) < 3:
+        if len(sys.argv) < 3 and sys.argv[1:] != ['cleanup']:
             sys.exit(1)
 
-        command = sys.argv[1]
-        video_path = sys.argv[2]
+        end_children_with_this_process()
 
-        if command == 'duration':
+        command = sys.argv[1]
+        video_path = sys.argv[2] if len(sys.argv) > 2 else ''
+
+        if command == 'cleanup':
+            # The app runs this when it opens.
+            result = {'status': 'ok', 'deleted': delete_leftovers()}
+
+        elif command == 'duration':
             if not os.path.exists(video_path):
                 result = {'status': 'error', 'message': f'File not found: {video_path}'}
             else:
@@ -95,6 +106,7 @@ if __name__ == '__main__':
         elif command == 'analyze':
             # Without --progress the only output is the final result.
             show = '--progress' in sys.argv[3:]
+            delete_leftovers()
             result = handle_analyze(video_path, print_progress if show else None)
 
         elif command == 'cut':

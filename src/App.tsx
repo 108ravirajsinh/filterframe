@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog';
-import { useState } from 'react';
-import { Command } from '@tauri-apps/plugin-shell';
+import { useEffect, useRef, useState } from 'react';
+import { Child, Command } from '@tauri-apps/plugin-shell';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 const SOURCE_URL = 'https://github.com/108ravirajsinh/filterframe';
@@ -34,7 +34,8 @@ interface Progress {
 // which is the result.
 function runAnalysis(
   videoPath: string,
-  onProgress: (stage: string, done: number, total: number) => void
+  onProgress: (stage: string, done: number, total: number) => void,
+  onStart: (child: Child) => void
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const command = Command.sidecar('binaries/sidecar', ['analyze', videoPath, '--progress']);
@@ -58,7 +59,7 @@ function runAnalysis(
     command.stderr.on('data', line => { errors += line; });
     command.on('close', () => resolve(result || errors.trim()));
     command.on('error', message => reject(message));
-    command.spawn().catch(reject);
+    command.spawn().then(onStart).catch(reject);
   });
 }
 
@@ -69,6 +70,7 @@ function formatLeft(seconds: number): string {
 }
 
 function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds)) return '?';
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${s.toString().padStart(2, '0')}`;
@@ -112,6 +114,33 @@ function App() {
   const [warningMinutes, setWarningMinutes] = useState(0);
   const [progress, setProgress] = useState<Progress | null>(null);
 
+  const [cancelled, setCancelled] = useState(false);
+  // Set while an analysis runs. The refs are read by code that started earlier.
+  const analysisChild = useRef<Child | null>(null);
+  const cancelRequested = useRef(false);
+
+  // Pictures from a video stay on disk if an analysis was stopped halfway.
+  const deleteLeftovers = () => {
+    Command.sidecar('binaries/sidecar', ['cleanup']).execute().catch(() => {});
+  };
+
+  useEffect(deleteLeftovers, []);
+
+  const cancelAnalysis = () => {
+    cancelRequested.current = true;
+    // Not started yet: startAnalysis or onStart sees the request instead.
+    analysisChild.current?.kill().catch(e => setError(`Could not cancel: ${e}`));
+  };
+
+  const finishCancel = () => {
+    setProgress(null);
+    setAnalysis(null);
+    setEditableSegments([]);
+    setCancelled(true);
+    setStatus('idle');
+    deleteLeftovers();
+  };
+
   const pickFile = async () => {
     const selected = await open({
       multiple: false,
@@ -125,10 +154,13 @@ function App() {
       setError('');
       setOutputPath('');
       setShowWarning(false);
+      setCancelled(false);
     }
   };
 
   const startAnalysis = async () => {
+    cancelRequested.current = false;
+    setCancelled(false);
     setShowWarning(false);
     setStatus('analyzing');
     setAnalysis(null);
@@ -145,7 +177,16 @@ function App() {
           ? (now - firstFrameAt) / 1000 / (done - 1) * (total - done)
           : null;
         setProgress({ stage, done, total, secondsLeft });
+      }, child => {
+        analysisChild.current = child;
+        if (cancelRequested.current) cancelAnalysis();
       });
+      analysisChild.current = null;
+
+      if (cancelRequested.current) {
+        finishCancel();
+        return;
+      }
 
       if (!raw) {
         setError('Analysis failed: Python returned no response. The process may have crashed.');
@@ -178,6 +219,7 @@ function App() {
       setAnalysis(result);
       setStatus('reviewed');
     } catch (e) {
+      analysisChild.current = null;
       setError(`Error: ${e}`);
       setStatus('idle');
     }
@@ -191,6 +233,8 @@ function App() {
     setError('');
     setShowWarning(false);
     setProgress(null);
+    setCancelled(false);
+    cancelRequested.current = false;
     // Show the progress bar right away. The length check below takes a moment.
     const previousStatus = status;
     setStatus('analyzing');
@@ -199,7 +243,7 @@ function App() {
       const durationCmd = Command.sidecar('binaries/sidecar', ['duration', videoPath]);
       const durationOut = await durationCmd.execute();
       const durationRaw = (durationOut.stdout || '').trim();
-      if (durationRaw) {
+      if (durationRaw && !cancelRequested.current) {
         const durationResult = JSON.parse(durationRaw);
         if (durationResult.status === 'ok' && durationResult.duration > 2700) {
           setWarningMinutes(Math.round(durationResult.duration / 60));
@@ -210,6 +254,11 @@ function App() {
       }
     } catch {
       // Duration check failed — proceed anyway
+    }
+
+    if (cancelRequested.current) {
+      finishCancel();
+      return;
     }
 
     await startAnalysis();
@@ -237,6 +286,15 @@ function App() {
 
   const runCut = async () => {
     if (!analysis) return;
+
+    // An empty box is NaN, which would silently drop the rest of the video.
+    const badRow = editableSegments.findIndex(
+      seg => !Number.isFinite(seg.start) || !Number.isFinite(seg.end) || seg.end <= seg.start
+    );
+    if (badRow !== -1) {
+      setError(`Row ${badRow + 1} needs a start and an end time, and the end must be after the start.`);
+      return;
+    }
 
     const keepSegments = invertSegments(editableSegments, analysis.video_duration);
     if (keepSegments.length === 0) {
@@ -341,8 +399,12 @@ function App() {
               : 'Reading the video...'}
           </p>
           <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: '#888' }}>Do not close the app.</p>
+          <button onClick={cancelAnalysis} style={{ marginTop: '0.75rem' }}>
+            Cancel
+          </button>
         </div>
       )}
+      {cancelled && <p>Analysis cancelled. Nothing was saved.</p>}
       {status === 'cutting' && <p>Applying filter...</p>}
 
       {/* Error */}
@@ -384,7 +446,7 @@ function App() {
                       <td style={tdStyle}>
                         <input
                           type="number"
-                          value={seg.start}
+                          value={Number.isFinite(seg.start) ? seg.start : ''}
                           min={0}
                           max={analysis.video_duration}
                           step={0.5}
@@ -395,7 +457,7 @@ function App() {
                       <td style={tdStyle}>
                         <input
                           type="number"
-                          value={seg.end}
+                          value={Number.isFinite(seg.end) ? seg.end : ''}
                           min={0}
                           max={analysis.video_duration}
                           step={0.5}

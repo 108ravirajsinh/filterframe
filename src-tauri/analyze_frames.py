@@ -1,10 +1,10 @@
-import shutil
 import sys
 
 from nudenet import NudeDetector
 from classifier import FrameClassifier, load_image
 from decide import FLAGGED_CLASSES, decide  # FLAGGED_CLASSES is used by the test scripts
 from extract_frames import extract_frames
+from temp_folders import delete_temp_folder
 
 
 def analyze_video(video_path, fps=1, on_progress=None):
@@ -39,12 +39,13 @@ def analyze_video(video_path, fps=1, on_progress=None):
             'video': video_path,
             'frames_analyzed': len(frames),
             'flagged_count': len(flagged_timestamps),
-            'flagged_timestamps': flagged_timestamps
+            'flagged_timestamps': flagged_timestamps,
+            'unread_seconds': extraction['unread_seconds']
         }
 
     finally:
         # Always clean up temp frames
-        shutil.rmtree(temp_dir, ignore_errors=True)
+        delete_temp_folder(temp_dir)
 
 
 if __name__ == '__main__':
