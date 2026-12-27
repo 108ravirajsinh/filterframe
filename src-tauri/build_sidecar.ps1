@@ -6,7 +6,8 @@
 #   .\build_sidecar.ps1 -FfmpegDir C:\path\to\ffmpeg\bin
 #
 # -FfmpegDir : folder that holds ffmpeg.exe and ffprobe.exe
-#              (use the bin folder of a BtbN win64-lgpl build, see notes)
+#              (use the bin folder of the BtbN build named in
+#              THIRD-PARTY-NOTICES.md)
 # -StageOnly : skip the PyInstaller build, only re-stage existing dist\sidecar
 
 param(
@@ -85,6 +86,10 @@ $builtInternal = Join-Path $builtDir "_internal"
 if (-not (Test-Path $builtExe)) { throw "Missing $builtExe. Run without -StageOnly first." }
 if (-not (Test-Path $builtInternal)) { throw "Missing $builtInternal. Run without -StageOnly first." }
 
+# OpenCV brings its own copy of FFmpeg for reading videos. FilterFrame only uses
+# OpenCV for pictures, so leave that copy (about 30 MB) out of the installer.
+Get-ChildItem (Join-Path $builtInternal "cv2") -Filter "opencv_videoio_ffmpeg*.dll" | Remove-Item -Force
+
 # 3. FFmpeg inputs
 if (-not $FfmpegDir) { throw "Pass -FfmpegDir with the folder that holds ffmpeg.exe and ffprobe.exe." }
 $ffmpegExe = Join-Path $FfmpegDir "ffmpeg.exe"
@@ -100,6 +105,9 @@ Copy-Item $builtExe (Join-Path $binDir "sidecar-$TargetTriple.exe")
 Copy-Item $ffmpegExe (Join-Path $binDir "ffmpeg-$TargetTriple.exe")
 Copy-Item $ffprobeExe (Join-Path $binDir "ffprobe-$TargetTriple.exe")
 Copy-Item $builtInternal (Join-Path $binDir "_internal") -Recurse
+# The licence texts of everything in the installer, also shipped as a resource.
+& python (Join-Path $scriptDir "collect_licenses.py") (Join-Path $binDir "licenses")
+if ($LASTEXITCODE -ne 0) { throw "Collecting the licences FAILED. Run npm install first, and check the output above." }
 
 # 5. Remove stale copies Tauri may have left in target\ from an earlier build
 #    (known issue: an old sidecar can survive and get bundled again).
@@ -109,8 +117,10 @@ foreach ($profile in @("debug", "release")) {
         $p = Join-Path $t $name
         if (Test-Path $p) { Remove-Item -Force $p }
     }
-    $i = Join-Path $t "_internal"
-    if (Test-Path $i) { Remove-Item -Recurse -Force $i }
+    foreach ($name in @("_internal", "licenses")) {
+        $i = Join-Path $t $name
+        if (Test-Path $i) { Remove-Item -Recurse -Force $i }
+    }
 }
 
 Write-Host ""

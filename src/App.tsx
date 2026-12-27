@@ -1,6 +1,9 @@
 import { open } from '@tauri-apps/plugin-dialog';
 import { useState } from 'react';
 import { Command } from '@tauri-apps/plugin-shell';
+import { openUrl } from '@tauri-apps/plugin-opener';
+
+const SOURCE_URL = 'https://github.com/108ravirajsinh/filterframe';
 
 interface FlaggedSegment {
   start: number;
@@ -453,6 +456,21 @@ function App() {
           </button>
         </div>
       )}
+
+      {/* Licence notice, required by the AGPL */}
+      <details style={{ marginTop: '3rem', fontSize: '0.8rem', color: '#777' }}>
+        <summary style={{ cursor: 'pointer' }}>About and licences</summary>
+        <p>
+          FilterFrame is Copyright © 2026 Ravirajsinh Rathod. It is free software under the GNU Affero
+          General Public License, version 3. You may share and change it under that licence. It comes with
+          no warranty.
+        </p>
+        <p>
+          It uses NudeNet (AGPL-3.0), the Falconsai image model (Apache-2.0), FFmpeg (LGPL-3.0) and other
+          libraries. All licence texts are in the "licenses" folder where FilterFrame is installed.
+        </p>
+        <button onClick={() => openUrl(SOURCE_URL)}>Get the source code</button>
+      </details>
     </div>
   );
 }

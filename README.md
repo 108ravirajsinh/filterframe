@@ -124,11 +124,16 @@ First launch takes 3–5 minutes while Rust compiles. Subsequent launches are fa
 
 - [Tauri v2](https://v2.tauri.app/) — desktop app framework
 - [React](https://react.dev/) + TypeScript — frontend UI
-- [NudeNet](https://github.com/notAI-tech/NudeNet) — AI content detection
+- [NudeNet](https://github.com/notAI-tech/NudeNet) — AI content detection (body parts)
+- [Falconsai nsfw_image_detection](https://huggingface.co/Falconsai/nsfw_image_detection) — AI content detection (whole picture)
 - [FFmpeg](https://ffmpeg.org/) — video processing
 
 ---
 
 ## License
 
-MIT
+FilterFrame is free software under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0). You can use, share, change and sell it, but if you pass it on you must also offer its source code under the same licence. It comes with no warranty.
+
+Versions before v0.2.0 were released under the MIT License.
+
+The parts made by others, and their licences, are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

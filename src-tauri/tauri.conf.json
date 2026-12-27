@@ -24,6 +24,8 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "copyright": "Copyright (C) 2026 Ravirajsinh Rathod",
+    "license": "AGPL-3.0-only",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -37,7 +39,8 @@
       "binaries/ffprobe"
     ],
     "resources": {
-      "binaries/_internal/": "_internal/"
+      "binaries/_internal/": "_internal/",
+      "binaries/licenses/": "licenses/"
     }
   }
 }

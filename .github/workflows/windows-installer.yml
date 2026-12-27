@@ -22,6 +22,13 @@ jobs:
     timeout-minutes: 60
     env:
       MODEL_SHA256: B28EEB80FAC78BFEF733B7C17D335D15C76D2FCB29A882C229C747167EB46023
+      # One fixed FFmpeg build, so its exact source code can be offered with the
+      # installer. When you change it, change THIRD-PARTY-NOTICES.md too. BtbN keeps
+      # only the last build of each month for long, so pick one of those.
+      FFMPEG_TAG: autobuild-2026-11-30-12-45
+      FFMPEG_BUILD: ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1
+      FFMPEG_SHA256: A38F0E8A61686838186AC51E7B81AFE3E23A5950B5E9346B38114689DA8E02BC
+      FFMPEG_COMMIT: 945159fc5ba05803b630b64bfe62ace6d50b85ad
     defaults:
       run:
         shell: pwsh
@@ -52,14 +59,25 @@ jobs:
 
       - name: Download FFmpeg (LGPL build)
         run: |
-          $name = "ffmpeg-n8.1-latest-win64-lgpl-8.1"
-          curl.exe -fL --retry 3 -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$name.zip"
+          $name = $env:FFMPEG_BUILD
+          if (-not (Select-String -Path THIRD-PARTY-NOTICES.md -SimpleMatch "$name.zip" -Quiet)) { throw "THIRD-PARTY-NOTICES.md names another FFmpeg build" }
+          curl.exe -fL --retry 3 -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/$env:FFMPEG_TAG/$name.zip"
           if ($LASTEXITCODE -ne 0) { throw "FFmpeg download failed" }
+          $hash = (Get-FileHash ffmpeg.zip -Algorithm SHA256).Hash
+          if ($hash -ne $env:FFMPEG_SHA256) { throw "the FFmpeg file is not the expected one: $hash" }
           Expand-Archive ffmpeg.zip -DestinationPath "$env:RUNNER_TEMP\ffmpeg"
           $bin = "$env:RUNNER_TEMP\ffmpeg\$name\bin"
           $info = & "$bin\ffmpeg.exe" -version | Out-String
           if ($info -match "--enable-(gpl|nonfree)") { throw "This is not the LGPL build of FFmpeg" }
           "FFMPEG_BIN=$bin" >> $env:GITHUB_ENV
+
+      - name: Download the FFmpeg source code (to attach to the release)
+        run: |
+          New-Item -ItemType Directory -Force ffmpeg-source | Out-Null
+          curl.exe -fL --retry 3 -o "ffmpeg-source\ffmpeg-source-$env:FFMPEG_COMMIT.tar.gz" "https://github.com/FFmpeg/FFmpeg/archive/$env:FFMPEG_COMMIT.tar.gz"
+          if ($LASTEXITCODE -ne 0) { throw "FFmpeg source download failed" }
+          curl.exe -fL --retry 3 -o "ffmpeg-source\ffmpeg-build-scripts-$env:FFMPEG_TAG.tar.gz" "https://github.com/BtbN/FFmpeg-Builds/archive/refs/tags/$env:FFMPEG_TAG.tar.gz"
+          if ($LASTEXITCODE -ne 0) { throw "FFmpeg build scripts download failed" }
 
       - name: Download the classifier model
         run: |
@@ -86,9 +104,10 @@ jobs:
           $run = Start-Process $setup[0].FullName -ArgumentList "/S" -Wait -PassThru
           if ($run.ExitCode -ne 0) { Fail "the installer failed with exit code $($run.ExitCode)" }
           $app = "$env:LOCALAPPDATA\filterframe"
-          foreach ($f in "filterframe.exe", "sidecar.exe", "ffmpeg.exe", "ffprobe.exe", "_internal\nudenet\320n.onnx", "_internal\models\nsfw_classifier.onnx") {
+          foreach ($f in "filterframe.exe", "sidecar.exe", "ffmpeg.exe", "ffprobe.exe", "_internal\nudenet\320n.onnx", "_internal\models\nsfw_classifier.onnx", "licenses\LICENSE.txt", "licenses\THIRD-PARTY-NOTICES.txt", "licenses\THIRD-PARTY-LICENSES.txt", "licenses\LGPL-3.0.txt") {
             if (-not (Test-Path "$app\$f")) { Fail "$f is missing after install" }
           }
+          if (Get-ChildItem "$app\_internal" -Recurse -Filter "opencv_videoio_ffmpeg*") { Fail "OpenCV's own FFmpeg is still in the installer" }
           $clip = "$env:RUNNER_TEMP\clip.mp4"
           # Only Windows itself stays on PATH: no Python, no other FFmpeg.
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
@@ -108,6 +127,14 @@ jobs:
         with:
           name: filterframe-windows-installer
           path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-source
+          path: ffmpeg-source/
           if-no-files-found: error
           retention-days: 5
           compression-level: 0
