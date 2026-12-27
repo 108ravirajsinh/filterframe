@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/images/hero.webp" alt="FilterFrame: film frames pass through a scanner. Flagged frames turn red and drop out, the rest move on." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
+    <img src="docs/images/hero-light.webp" alt="FilterFrame: film frames pass through a scanner. Flagged frames turn red and drop out, the rest move on." width="100%">
+  </picture>
 </p>
 
 <h1 align="center">FilterFrame</h1>
@@ -23,7 +26,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/why.webp" alt="Private: nothing is uploaded. You decide: nothing is cut unseen. Original kept: it is never changed. Free and open: no account, no adverts." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/why-dark.webp">
+    <img src="docs/images/why-light.webp" alt="Private: nothing is uploaded. You decide: nothing is cut unseen. Original kept: it is never changed. Free and open: no account, no adverts." width="100%">
+  </picture>
 </p>
 
 > **Always check the result yourself.** FilterFrame can miss scenes. Watch the filtered copy, or at least skim it, before you show it to anyone.
@@ -43,7 +49,10 @@ You need Windows 10 or 11 (64-bit).
 ## How to use it
 
 <p align="center">
-  <img src="docs/images/steps.webp" alt="Four steps: choose a video file, check one picture per second, review the list, save a copy without the scenes" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/steps-dark.webp">
+    <img src="docs/images/steps-light.webp" alt="Four steps: choose a video file, check one picture per second, review the list, save a copy without the scenes" width="100%">
+  </picture>
 </p>
 
 1. Choose a video file (MP4, MKV, AVI or MOV).
@@ -52,7 +61,10 @@ You need Windows 10 or 11 (64-bit).
 4. Click **Apply Filter**.
 
 <p align="center">
-  <img src="docs/images/app.webp" alt="The review screen: a list of flagged scenes with start and end times, the reason, and a Remove button" width="100%"><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.webp">
+    <img src="docs/images/app-light.webp" alt="The review screen: a list of flagged scenes with start and end times, the reason, and a Remove button" width="100%">
+  </picture><br>
   <sub>The review screen, with example data.</sub>
 </p>
 
