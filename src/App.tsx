@@ -401,7 +401,8 @@ function App() {
       <button
         aria-pressed={chosen}
         disabled={status === 'cutting'}
-        onClick={() => updateSegment(index, { choice })}
+        // A second click clears the choice, so the row has to be decided again.
+        onClick={() => updateSegment(index, { choice: chosen ? undefined : choice })}
         style={{
           color: chosen ? 'white' : color,
           background: chosen ? color : 'none',
@@ -549,7 +550,15 @@ function App() {
                   <h3 style={{ marginBottom: '0.25rem' }}>Please check</h3>
                   <p style={{ ...noteStyle, marginTop: 0 }}>
                     These may be wrong. Look before you choose. The pictures show only a few moments of each scene.
+                    Click your choice again to clear it.
                   </p>
+                  <button
+                    onClick={cutAllRemaining}
+                    disabled={status === 'cutting' || leftToChoose === 0}
+                    style={{ marginBottom: '0.75rem' }}
+                  >
+                    Cut all remaining ({leftToChoose})
+                  </button>
                   <table>
                     <thead>
                       <tr>
@@ -611,11 +620,6 @@ function App() {
                       })}
                     </tbody>
                   </table>
-                  {leftToChoose > 0 && (
-                    <button onClick={cutAllRemaining} disabled={status === 'cutting'} style={{ marginTop: '0.5rem' }}>
-                      Cut all remaining ({leftToChoose})
-                    </button>
-                  )}
                 </section>
               )}
 
