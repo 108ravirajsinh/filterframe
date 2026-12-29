@@ -57,7 +57,7 @@ You need Windows 10 or 11 (64-bit).
 
 1. Choose a video file (MP4, MKV, AVI or MOV).
 2. Click **Start Analysis**. A progress bar shows how much is left, and you can cancel at any time.
-3. Check the list of flagged scenes. You can change the times, remove a row or add your own.
+3. Check the list of flagged scenes. You can change the times, remove a row or add your own. For scenes under "Please check", choose Keep or Cut.
 4. Click **Apply Filter**.
 
 <p align="center">
@@ -86,7 +86,7 @@ It does not look for violence, bad language or drugs.
 ## Known limits
 
 - **It misses some scenes.** In our main test video it caught about 93% of the explicit footage. The app was tuned on that same video, so expect less on yours.
-- **It sometimes flags clean scenes.** Rows with only one reason under "Detected" are the most likely to be wrong. Check those first.
+- **It sometimes flags clean scenes.** The scenes under "Please check" are the most likely to be wrong. Click "Show pictures" to look before you choose.
 - **It can cut a few extra seconds** after a scene. The app tells you how many.
 - **It takes time.** A 10-minute video takes about 5 minutes on a normal laptop, and 10 minutes or more on an old computer.
 - **Damaged videos** may only be checked in part. The app warns you when this happens.

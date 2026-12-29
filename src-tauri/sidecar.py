@@ -2,7 +2,7 @@ import sys
 import os
 import json
 
-from build_segments import group_timestamps, invert_segments, filter_keep_segments, get_video_duration
+from build_segments import invert_segments, filter_keep_segments, get_video_duration
 from child_processes import end_children_with_this_process
 from cut_video import cut_video, build_output_path
 from temp_folders import delete_leftovers
@@ -42,13 +42,11 @@ def handle_analyze(video_path, on_progress=None):
     if analysis['status'] == 'error':
         return analysis
 
-    flagged_timestamps = analysis['flagged_timestamps']
-
     if not os.path.exists(video_path):
         return {'status': 'error', 'message': 'Video file was moved or deleted during analysis'}
 
     duration = get_video_duration(video_path)
-    flagged_segments = group_timestamps(flagged_timestamps)
+    flagged_segments = analysis['flagged_segments']
     # The padding can push the last segment past the end of the video.
     for seg in flagged_segments:
         seg['end'] = min(seg['end'], round(duration, 2))
