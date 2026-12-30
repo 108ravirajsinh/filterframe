@@ -38,11 +38,17 @@
 
 ## Download
 
-**v0.2.0 is being tested.** When it is released, the Windows installer will be on the [Releases page](https://github.com/108ravirajsinh/filterframe/releases). The installer includes everything, so you will not need Python or FFmpeg.
+**[Download the v0.2.0 beta](https://github.com/108ravirajsinh/filterframe/releases/tag/v0.2.0-beta)**
+
+This is a test version, so it can have bugs. On that page, download the file that ends in `setup.exe`. The installer includes everything, so you do not need Python or FFmpeg.
 
 You need Windows 10 or 11 (64-bit).
 
-**Windows may show a blue warning** that says "Windows protected your PC". This appears because the app is not signed yet. Choose **More info**, then **Run anyway**. Only do this if you downloaded the installer from the Releases page above.
+**Your browser or Windows may show a warning,** because the app is not signed yet:
+
+- If your browser says the file is not commonly downloaded, choose **Keep**.
+- If a blue box says "Windows protected your PC", choose **More info**, then **Run anyway**. Only do this if you downloaded the installer from the page above.
+- Some newer Windows 11 PCs block unsigned apps completely. If there is no "Run anyway", FilterFrame will not work on that PC yet. Please do not turn off your PC's protection for it.
 
 ---
 
