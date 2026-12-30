@@ -63,7 +63,7 @@ You need Windows 10 or 11 (64-bit).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-dark.webp">
-    <img src="docs/images/app-light.webp" alt="The review screen: a list of flagged scenes with start and end times, the reason, and a Remove button" width="100%">
+    <img src="docs/images/app-light.webp" alt="The review screen: flagged scenes with start and end times and a Remove button, then a yellow Please check box with example grey pictures and Keep in video and Cut out buttons" width="100%">
   </picture><br>
   <sub>The review screen, with example data.</sub>
 </p>

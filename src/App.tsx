@@ -2,6 +2,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Child, Command } from '@tauri-apps/plugin-shell';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import './App.css';
 
 const SOURCE_URL = 'https://github.com/108ravirajsinh/filterframe';
 
@@ -113,12 +114,23 @@ function invertSegments(flagged: FlaggedSegment[], duration: number): number[][]
   return keep.filter(seg => seg[1] - seg[0] >= 3.0);
 }
 
+function Scissors() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+      <circle cx="3.6" cy="4" r="2" />
+      <circle cx="3.6" cy="12" r="2" />
+      <path d="M5.3 5.2L14 11.8M5.3 10.8L14 4.2" />
+    </svg>
+  );
+}
+
 function App() {
   const [videoPath, setVideoPath] = useState('');
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'reviewed' | 'cutting' | 'done'>('idle');
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [editableSegments, setEditableSegments] = useState<FlaggedSegment[]>([]);
-  const [error, setError] = useState('');
+  const [error, setErrorText] = useState('');
+  const [errorCount, setErrorCount] = useState(0);
   const [outputPath, setOutputPath] = useState('');
   const [extraRemoved, setExtraRemoved] = useState(0);
   const [showWarning, setShowWarning] = useState(false);
@@ -129,6 +141,25 @@ function App() {
   // Set while an analysis runs. The refs are read by code that started earlier.
   const analysisChild = useRef<Child | null>(null);
   const cancelRequested = useRef(false);
+  // Set at once, so a fast second click cannot start a second cut.
+  const cutRunning = useRef(false);
+
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const doneRef = useRef<HTMLDivElement>(null);
+
+  // Counted, so the same error shown twice still scrolls into view the second time.
+  const setError = (text: string) => {
+    setErrorText(text);
+    setErrorCount(count => count + 1);
+  };
+
+  // Keep the braces: scrollIntoView can return a promise, which React would call as a clean-up.
+  useEffect(() => {
+    errorRef.current?.scrollIntoView({ block: 'center' });
+  }, [errorCount]);
+  useEffect(() => {
+    if (status === 'done') doneRef.current?.scrollIntoView({ block: 'center' });
+  }, [status]);
 
   // Pictures from a video stay on disk if an analysis was stopped halfway.
   const deleteLeftovers = () => {
@@ -305,7 +336,7 @@ function App() {
   const toCut = editableSegments.filter(seg => !seg.please_check || seg.choice === 'cut');
 
   const runCut = async () => {
-    if (!analysis) return;
+    if (!analysis || cutRunning.current) return;
 
     // The button is off in these cases. Checked again, because a wrong cut is costly.
     if (leftToChoose > 0 || toCut.length === 0) return;
@@ -328,6 +359,7 @@ function App() {
       return;
     }
 
+    cutRunning.current = true;
     setStatus('cutting');
     setError('');
 
@@ -364,18 +396,17 @@ function App() {
     } catch (e) {
       setError(`Error: ${e}`);
       setStatus('reviewed');
+    } finally {
+      cutRunning.current = false;
     }
   };
 
-  const tdStyle = { paddingRight: '1rem', paddingBottom: '0.5rem', verticalAlign: 'middle' };
-  const inputStyle = { width: '60px', padding: '0.25rem', textAlign: 'center' as const };
-  const noteStyle = { fontSize: '0.85rem', color: '#777' };
 
   // The start, end and time cells, the same in both groups.
   const timeCells = (seg: FlaggedSegment, index: number) => (
     <>
       {(['start', 'end'] as const).map(field => (
-        <td key={field} style={tdStyle}>
+        <td key={field}>
           <input
             type="number"
             aria-label={field === 'start' ? 'Start in seconds' : 'End in seconds'}
@@ -383,12 +414,11 @@ function App() {
             min={0}
             max={analysis?.video_duration}
             step={0.5}
-            style={inputStyle}
             onChange={e => updateSegment(index, { [field]: parseFloat(e.target.value) })}
           />
         </td>
       ))}
-      <td style={tdStyle}>
+      <td className="time">
         {formatTime(seg.start)} → {formatTime(seg.end)}
       </td>
     </>
@@ -396,54 +426,49 @@ function App() {
 
   const choiceButton = (seg: FlaggedSegment, index: number, choice: 'keep' | 'cut') => {
     const chosen = seg.choice === choice;
-    const color = choice === 'keep' ? '#15803d' : '#b91c1c';
     return (
       <button
+        className={`choice ${choice}`}
         aria-pressed={chosen}
         disabled={status === 'cutting'}
         // A second click clears the choice, so the row has to be decided again.
         onClick={() => updateSegment(index, { choice: chosen ? undefined : choice })}
-        style={{
-          color: chosen ? 'white' : color,
-          background: chosen ? color : 'none',
-          border: `1px solid ${color}`,
-          cursor: 'pointer',
-          padding: '0.2rem 0.5rem',
-          marginRight: '0.5rem',
-          whiteSpace: 'nowrap'
-        }}
       >
+        {choice === 'cut' && <Scissors />}
         {chosen ? '✓ ' : ''}{choice === 'keep' ? 'Keep in video' : 'Cut out'}
       </button>
     );
   };
 
   return (
-    <div style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
+    <div className="app">
+    <main className="content">
       <h1>FilterFrame</h1>
 
-      {/* File picker */}
-      <div style={{ marginBottom: '1rem' }}>
+      {/* File picker and analyze button */}
+      <div className="file-row">
         <button
+          className={videoPath ? undefined : 'next'}
           onClick={pickFile}
           disabled={status === 'analyzing' || status === 'cutting'}
         >
           Choose Video File
         </button>
-        {videoPath && (
-          <p style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: '#aaa' }}>
-            {videoPath}
-          </p>
+        {videoPath && <span className="path">{videoPath}</span>}
+        {(status === 'idle' || status === 'reviewed' || status === 'done') && !showWarning && (
+          <button className={videoPath && status === 'idle' ? 'next' : undefined} onClick={runAnalyze}>
+            Start Analysis
+          </button>
         )}
       </div>
 
       {/* Long video warning */}
       {showWarning && (
-        <div style={{ margin: '1rem 0', padding: '1rem', border: '1px solid orange', borderRadius: '4px' }}>
-          <p style={{ margin: '0 0 0.75rem 0', color: 'orange' }}>
+        <div className="notice">
+          <p>
             ⚠️ This video is {warningMinutes} minutes long. Analysis usually takes about half the length of the video, and longer on an older computer. You will see the progress and the time left. Do you want to continue?
           </p>
-          <button onClick={startAnalysis} style={{ marginRight: '0.5rem' }}>
+          <button onClick={startAnalysis}>
             Yes, continue
           </button>
           <button onClick={() => setShowWarning(false)}>
@@ -452,41 +477,32 @@ function App() {
         </div>
       )}
 
-      {/* Analyze button */}
-      {(status === 'idle' || status === 'reviewed' || status === 'done') && !showWarning && (
-        <button onClick={runAnalyze} style={{ marginRight: '1rem' }}>
-          Start Analysis
-        </button>
-      )}
-
       {/* Status messages */}
       {status === 'analyzing' && (
-        <div style={{ marginTop: '1rem', maxWidth: '480px' }}>
+        <div className="progress">
           <progress
             aria-label="Analysis progress"
-            style={{ width: '100%', height: '1rem' }}
             {...(progress && progress.total > 0 ? { value: progress.done, max: progress.total } : {})}
           />
-          <p style={{ margin: '0.5rem 0 0 0' }}>
+          <p>
             {progress && progress.total > 0
               ? `Checking frame ${progress.done} of ${progress.total} (${Math.floor(progress.done / progress.total * 100)}%). ${progress.secondsLeft === null ? 'Working out the time left...' : formatLeft(progress.secondsLeft)}`
               : 'Reading the video...'}
           </p>
-          <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: '#888' }}>Do not close the app.</p>
-          <button onClick={cancelAnalysis} style={{ marginTop: '0.75rem' }}>
+          <p className="muted">Do not close the app.</p>
+          <button onClick={cancelAnalysis}>
             Cancel
           </button>
         </div>
       )}
       {cancelled && <p>Analysis cancelled. Nothing was saved.</p>}
-      {status === 'cutting' && <p>Applying filter...</p>}
 
       {/* Error */}
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && <p ref={errorRef} className="error">{error}</p>}
 
       {/* Analysis results */}
       {analysis && status !== 'analyzing' && (
-        <div style={{ marginTop: '1.5rem' }}>
+        <div>
           <p>
             Duration: {formatTime(analysis.video_duration)} |{' '}
             Frames analyzed: {analysis.frames_analyzed} |{' '}
@@ -494,7 +510,7 @@ function App() {
           </p>
 
           {analysis.warning && (
-            <p role="alert" style={{ color: 'orange', fontWeight: 'bold' }}>{analysis.warning}</p>
+            <p role="alert" className="warning">{analysis.warning}</p>
           )}
 
           {editableSegments.length === 0 ? (
@@ -505,28 +521,28 @@ function App() {
             <>
               {flaggedRows.length > 0 && (
                 <>
-                  <h3>Flagged Segments <span style={{ fontSize: '0.8rem', fontWeight: 'normal', color: '#aaa' }}>(edit start/end in seconds)</span></h3>
-                  <table>
+                  <h2>Flagged Segments <span className="hint">(edit start/end in seconds)</span></h2>
+                  <table className="flagged">
                     <thead>
                       <tr>
-                        <th style={tdStyle}>Start (s)</th>
-                        <th style={tdStyle}>End (s)</th>
-                        <th style={tdStyle}>Time</th>
-                        <th style={tdStyle}>Detected</th>
-                        <th style={tdStyle}></th>
+                        <th>Start (s)</th>
+                        <th>End (s)</th>
+                        <th>Time</th>
+                        <th>Detected</th>
+                        <th></th>
                       </tr>
                     </thead>
                     <tbody>
                       {flaggedRows.map(({ seg, index }) => (
                         <tr key={index}>
                           {timeCells(seg, index)}
-                          <td style={{ ...tdStyle, color: '#f87171', fontSize: '0.85rem' }}>
+                          <td className="reason">
                             {formatClasses(seg.classes)}
                           </td>
-                          <td style={tdStyle}>
+                          <td>
                             <button
                               onClick={() => deleteSegment(index)}
-                              style={{ color: 'red', background: 'none', border: '1px solid red', cursor: 'pointer', padding: '0.2rem 0.5rem' }}
+                              className="remove"
                             >
                               Remove
                             </button>
@@ -540,34 +556,32 @@ function App() {
 
               <button
                 onClick={addSegment}
-                style={{ marginTop: '0.5rem', marginRight: '1rem' }}
               >
                 + Add Segment
               </button>
 
               {checkRows.length > 0 && (
-                <section aria-label="Please check" style={{ marginTop: '1.5rem' }}>
-                  <h3 style={{ marginBottom: '0.25rem' }}>Please check</h3>
-                  <p style={{ ...noteStyle, marginTop: 0 }}>
+                <section aria-label="Please check" className="check">
+                  <h2>Please check</h2>
+                  <p>
                     These may be wrong. Look before you choose. The pictures show only a few moments of each scene.
                     Click your choice again to clear it.
                   </p>
                   <button
                     onClick={cutAllRemaining}
                     disabled={status === 'cutting' || leftToChoose === 0}
-                    style={{ marginBottom: '0.75rem' }}
                   >
                     Cut all remaining ({leftToChoose})
                   </button>
                   <table>
                     <thead>
                       <tr>
-                        <th style={tdStyle}>Start (s)</th>
-                        <th style={tdStyle}>End (s)</th>
-                        <th style={tdStyle}>Time</th>
-                        <th style={tdStyle}>Detected</th>
-                        <th style={tdStyle}></th>
-                        <th style={tdStyle}></th>
+                        <th>Start (s)</th>
+                        <th>End (s)</th>
+                        <th>Time</th>
+                        <th>Detected</th>
+                        <th></th>
+                        <th></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -578,37 +592,35 @@ function App() {
                           <Fragment key={index}>
                             <tr>
                               {timeCells(seg, index)}
-                              <td style={{ ...tdStyle, color: '#b45309', fontSize: '0.85rem' }}>possible match</td>
-                              <td style={tdStyle}>
+                              <td className="reason">possible match</td>
+                              <td>
                                 {pictures.length > 0 ? (
                                   <button
                                     aria-expanded={!!seg.showPictures}
                                     onClick={() => updateSegment(index, { showPictures: !seg.showPictures })}
-                                    style={{ whiteSpace: 'nowrap' }}
                                   >
                                     {seg.showPictures ? 'Hide' : 'Show'} {word}
                                   </button>
                                 ) : (
-                                  <span style={noteStyle}>No picture</span>
+                                  <span className="muted">No picture</span>
                                 )}
                               </td>
-                              <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
+                              <td>
                                 {choiceButton(seg, index, 'keep')}
                                 {choiceButton(seg, index, 'cut')}
                               </td>
                             </tr>
                             {seg.showPictures && (
                               <tr>
-                                <td colSpan={6} style={{ paddingBottom: '1rem' }}>
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                <td colSpan={6} className="pictures">
+                                  <div>
                                     {pictures.map(picture => (
-                                      <figure key={picture.time} style={{ margin: 0 }}>
+                                      <figure key={picture.time}>
                                         <img
                                           src={`data:image/jpeg;base64,${picture.image}`}
                                           alt={`The video at ${formatTime(picture.time)}`}
-                                          style={{ display: 'block', maxWidth: '200px', maxHeight: '200px' }}
                                         />
-                                        <figcaption style={noteStyle}>{formatTime(picture.time)}</figcaption>
+                                        <figcaption>{formatTime(picture.time)}</figcaption>
                                       </figure>
                                     ))}
                                   </div>
@@ -622,23 +634,6 @@ function App() {
                   </table>
                 </section>
               )}
-
-              {status === 'reviewed' && (
-                <div style={{ marginTop: '1rem' }}>
-                  <button onClick={runCut} disabled={leftToChoose > 0 || toCut.length === 0}>
-                    Apply Filter
-                  </button>
-                  {leftToChoose > 0 ? (
-                    <span style={{ ...noteStyle, marginLeft: '0.75rem' }}>
-                      Choose Keep or Cut for {leftToChoose} more {leftToChoose === 1 ? 'scene' : 'scenes'}.
-                    </span>
-                  ) : toCut.length === 0 && (
-                    <span style={{ ...noteStyle, marginLeft: '0.75rem' }}>
-                      Nothing to cut, so no copy will be saved.
-                    </span>
-                  )}
-                </div>
-              )}
             </>
           )}
         </div>
@@ -646,16 +641,15 @@ function App() {
 
       {/* Done state */}
       {status === 'done' && (
-        <div style={{ marginTop: '1rem' }}>
-          <p style={{ color: 'green' }}>Done. Saved as: {outputPath}</p>
+        <div ref={doneRef}>
+          <p className="done">Done. Saved as: {outputPath}</p>
           {extraRemoved >= 1 && (
-            <p style={{ color: 'orange' }}>
+            <p className="warning">
               {Math.round(extraRemoved)} extra seconds of clean footage were also removed, because this video can only be cut at certain points.
             </p>
           )}
           <button
             onClick={() => setStatus('reviewed')}
-            style={{ marginTop: '0.5rem' }}
           >
             Refine Segments
           </button>
@@ -663,8 +657,8 @@ function App() {
       )}
 
       {/* Licence notice, required by the AGPL */}
-      <details style={{ marginTop: '3rem', fontSize: '0.8rem', color: '#777' }}>
-        <summary style={{ cursor: 'pointer' }}>About and licences</summary>
+      <details>
+        <summary>About and licences</summary>
         <p>
           FilterFrame is Copyright © 2026 Ravirajsinh Rathod. It is free software under the GNU Affero
           General Public License, version 3. You may share and change it under that licence. It comes with
@@ -676,6 +670,25 @@ function App() {
         </p>
         <button onClick={() => openUrl(SOURCE_URL)}>Get the source code</button>
       </details>
+    </main>
+
+    {/* Always in view, below the scrolling part */}
+    {analysis && (status === 'cutting' || (status === 'reviewed' && editableSegments.length > 0)) && (
+      <div className="apply-bar">
+        <button className="next" onClick={runCut} disabled={status === 'cutting' || leftToChoose > 0 || toCut.length === 0}>
+          Apply Filter
+        </button>
+        {status === 'cutting' ? (
+          <span role="status">Applying filter...</span>
+        ) : leftToChoose > 0 ? (
+          <span>
+            Choose Keep or Cut for {leftToChoose} more {leftToChoose === 1 ? 'scene' : 'scenes'}.
+          </span>
+        ) : toCut.length === 0 && (
+          <span>Nothing to cut, so no copy will be saved.</span>
+        )}
+      </div>
+    )}
     </div>
   );
 }
